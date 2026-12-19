@@ -53,12 +53,13 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .card .tag{font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--y)}
 .card .chev{color:var(--g)}
 /* rows */
-.row{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line);font:700 15px Inter,sans-serif;letter-spacing:.5px}
-.row .n{width:20px;flex:0 0 auto;font:700 12px Inter,sans-serif;color:var(--g);font-variant-numeric:tabular-nums}
-.row .nm{flex:1 1 0;min-width:0;overflow-wrap:anywhere;padding:4px 0}
+.row,.jrow,.srow{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:6px 12px;text-align:left;font:700 15px Inter,sans-serif;letter-spacing:.5px}
+.row .n,.jrow .n,.srow .n{width:20px;flex:0 0 auto;font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--g);font-variant-numeric:tabular-nums}
+.row .nm,.jrow .nm,.srow .nm{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.row .dim,.jrow .pg,.srow .best{flex:0 0 auto;font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--g);font-variant-numeric:tabular-nums}
 .row .rb{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--g)}
-.row.ed{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.row.held{background:var(--t2);box-shadow:inset 4px 0 0 var(--y);padding-left:10px}
+.row.ed{padding-right:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.row.held{background:var(--t2);box-shadow:inset 4px 0 0 var(--y)}
 .name-in{width:100%;height:48px;padding:0 12px;margin-bottom:4px;background:var(--t);box-shadow:inset 0 -2px 0 var(--y);font:900 18px Orbitron,sans-serif;outline:0}
 .field{width:100%;height:52px;padding:0 16px;background:var(--t);font:700 15px Inter,sans-serif;letter-spacing:1px;outline:0}
 .field::placeholder{color:var(--g)}
@@ -103,11 +104,10 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .full .skip{flex:0 0 auto;height:64px;width:100%}
 .full.hot .two button,.full.hot .skip{background:rgba(0,0,0,.12)}
 /* list */
-.jrow{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:4px 12px;text-align:left;font:700 15px Inter,sans-serif;letter-spacing:.5px;margin-bottom:2px}
-.jrow .n,.jrow .pg{flex:0 0 auto;font:700 12px Inter,sans-serif;letter-spacing:1.5px;font-variant-numeric:tabular-nums}
-.jrow .n{width:20px}.jrow .nm{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
 .jrow.all{color:var(--g)}.jrow .ck{color:var(--y)}
 .jrow.cur{background:var(--t);box-shadow:inset 4px 0 0 var(--y);color:var(--w)}
+.jrow.cur .n,.jrow.cur .pg{color:var(--w)}
+.body>.quiet{padding:0 12px;min-height:52px}
 /* add */
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chips button{min-height:52px;padding:6px 8px;background:var(--t);font:700 13px/1.25 Inter,sans-serif;letter-spacing:1px;overflow-wrap:anywhere}
@@ -120,9 +120,6 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .stats{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0 6px}
 .stats div{display:flex;flex-direction:column;gap:4px}
 .stats b{font:900 24px/1 Orbitron,sans-serif;font-variant-numeric:tabular-nums}
-.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;border-bottom:1px solid var(--line);font:700 13px Inter,sans-serif;letter-spacing:1.5px}
-.srow span:first-child{overflow-wrap:anywhere;min-width:0}
-.srow span:last-child{flex:0 0 auto;color:var(--g);font-size:12px;font-variant-numeric:tabular-nums}
 .empty{padding:24px 0;text-align:center}
 /* overlays */
 #upd{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -136,7 +133,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.0.1'; // keep in step with sw.js
+const VERSION='1.0.2'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -232,7 +229,7 @@ list(){
   const rows=a.ex.map((e,i)=>{const n=e.sets.filter(s=>s.done).length,all=n===e.sets.length;
     return `<button class="jrow${i===a.x?' cur':all?' all':''}" data-act="jump" data-i="${i}"><span class="n">${i+1}</span><span class="nm">${esc(e.name)}</span>${all?`<span class="ck">${I.check}</span>`:`<span class="pg">${n} / ${e.sets.length}</span>`}</button>`}).join('');
   return `<div class="scr"><div class="top l"><button class="gh ml" data-act="home" aria-label="Back to workouts">${I.back}</button><h1>${esc(a.name)}</h1></div>
-  <div class="body">${rows}<button class="quiet" style="padding:0 12px" data-act="addex" data-from="log">+ Add exercise</button></div>
+  <div class="body">${rows}<button class="quiet" data-act="addex" data-from="log">+ Add exercise</button></div>
   <button class="tonal" data-act="finish">Finish workout</button></div>`},
 
 add(){
@@ -250,7 +247,7 @@ add(){
 
 summary(){
   const live=V.i==null, h=live?snapshot():S.history[V.i]; if(!h){V={name:'home'};return views.home()}
-  const rows=h.rows.map(r=>`<div class="srow"><span>${esc(r.name)}</span><span>${esc(r.best)}</span></div>`).join('');
+  const rows=h.rows.map((r,i)=>`<div class="srow"><span class="n">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="best">${esc(r.best)}</span></div>`).join('');
   return `<div class="scr" style="padding-top:calc(22px + env(safe-area-inset-top))">${live?'':`<div class="top"><button class="gh ml" data-act="history" aria-label="Back to history">${I.back}</button><button class="quiet" data-act="delhist">Delete</button></div>`}
   <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px"><span class="dim">Started ${when(h.startAt)}</span><h1>${esc(h.name)}${live?' done':''}</h1></div>
   <div class="stats"><div><b>${h.min}</b><span class="dim">min</span></div><div><b>${h.sets}</b><span class="dim">sets</span></div><div><b>${h.reps}</b><span class="dim">reps</span></div></div>
