@@ -1,4 +1,4 @@
-const VERSION='1.1.0'; // keep in step with index.html
+const VERSION='1.2.0'; // keep in step with index.html
 const C='lift-gym-'+VERSION;
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','inter.woff2','orbitron.woff2'];
 // A new version installs and then waits until the page tells it to take over (the "Update now" button).
@@ -6,6 +6,8 @@ self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(
 self.addEventListener('message',e=>{if(e.data==='skip')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('lift-gym-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+  const u=new URL(e.request.url);
+  if(e.request.method!=='GET'||u.origin!==location.origin)return;
+  if(u.pathname.endsWith('/exercises.json'))return; // the exercise list always comes fresh from the network; the app keeps its own copy
   e.respondWith(caches.open(C).then(c=>c.match(e.request,{ignoreSearch:true})).then(hit=>hit||fetch(e.request)));
 });
