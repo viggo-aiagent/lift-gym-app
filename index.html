@@ -45,6 +45,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 @keyframes inR{from{transform:translateX(70%);opacity:0}to{transform:none;opacity:1}}
 @keyframes inL{from{transform:translateX(-70%);opacity:0}to{transform:none;opacity:1}}
 #log .in-r{animation:inR .2s ease-out}#log .in-l{animation:inL .2s ease-out}
+.finn{padding-top:14px;text-align:center}
 .carw{display:flex;flex-direction:column;gap:12px;padding-bottom:20px}
 .car{display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .car::-webkit-scrollbar{display:none}
@@ -209,7 +210,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.5.1'; // keep in step with sw.js
+const VERSION='1.6.0'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -477,7 +478,20 @@ log(){
   a.x=clamp(a.x,0,a.ex.length-1); const e=a.ex[a.x]; a.s=clamp(a.s,0,e.sets.length-1); const set=e.sets[a.s];
   const rem=restLeft(), noKg=typeOf(e)!=='weight', unit=unitOf(e);
   if(rem>0&&a.full) return views.restfull(a,e,set,rem);
-  const segs=a.ex.map((x,i)=>`<i class="${i===a.x?'c':x.sets.every(s=>s.done)?'d':''}"></i>`).join('');
+  const fin=!!V.fin;
+  const segs=a.ex.map((x,i)=>`<i class="${i===a.x&&!fin?'c':x.sets.every(s=>s.done)?'d':''}"></i>`).join('');
+  const head=`<div class="top"><button class="gh ml" data-act="list" aria-label="Back to workout overview">${I.back}</button>
+   <div class="nav"><button class="gh" data-act="prev" aria-label="Previous exercise">${I.left}</button><button class="pos" data-act="list" aria-label="Workout overview">${fin?'Finish':(a.x+1)+' / '+a.ex.length}</button><button class="gh" data-act="nextex" aria-label="Next exercise">${I.right}</button></div>
+   <button class="gh mr" data-act="addex" data-from="log" aria-label="Add exercise">${I.plus}</button></div>
+  <div class="segs">${segs}</div>`;
+  if(fin){ // the card after the last exercise: a short summary and the button that ends the workout
+    const dn=a.ex.reduce((t,x)=>t+x.sets.filter(s=>s.done).length,0), al=a.ex.reduce((t,x)=>t+x.sets.length,0), exd=a.ex.filter(x=>x.sets.every(s=>s.done)).length, mn=Math.max(1,Math.round((Date.now()-a.startAt)/60000));
+    return `<div class="scr" id="log">${head}
+    <div class="body"><h1 style="padding:6px 0 14px">${esc(a.name)}</h1>
+     <div class="kpi"><span class="cap">This workout</span><div class="vals"><span><b>${mn>=60?Math.floor(mn/60)+'h '+(mn%60)+'m':mn+'m'}</b><i>Time</i></span><span><b>${dn}/${al}</b><i>Sets</i></span><span><b>${exd}/${a.ex.length}</b><i>Exercises</i></span></div></div>
+     <span class="dim finn">${!dn?'Nothing logged yet':dn===al?'All sets done':(al-dn)+(al-dn===1?' set':' sets')+' not done'}</span></div>
+    <div class="ctl"><button class="cta" data-act="savework">${dn?'Finish workout':'End without saving'}</button></div></div>`;
+  }
   const sets=e.sets.map((s,i)=>`<button class="set grid${s.done?' done':''}${i===a.s?' cur':''}" data-act="pick" data-i="${i}"><span>${i+1}</span><span>${noKg?'':fmtKg(s.kg)}</span><span>${s.reps}</span><span class="ck">${s.done?I.check:''}</span></button>`).join('');
   const last=e.sets[e.sets.length-1];
   const ctl=rem>0
@@ -485,10 +499,7 @@ log(){
    :`<div class="ctl">${noKg?'':`<div class="step"><button data-act="kg" data-d="-1" aria-label="Less weight">${I.minus}</button><div class="val"><b>${fmtKg(set.kg)}</b><span class="dim">kg</span></div><button data-act="kg" data-d="1" aria-label="More weight">${I.plus}</button></div>`}
      <div class="step"><button data-act="reps" data-d="-1" aria-label="Less">${I.minus}</button><div class="val"><b>${set.reps}</b><span class="dim">${unit}</span></div><button data-act="reps" data-d="1" aria-label="More">${I.plus}</button></div>
      <button class="cta" data-act="done">${set.done?'Undo':'Done'} · set ${a.s+1}</button></div>`;
-  return `<div class="scr" id="log"><div class="top"><button class="gh ml" data-act="list" aria-label="Back to workout overview">${I.back}</button>
-   <div class="nav"><button class="gh" data-act="prev" aria-label="Previous exercise">${I.left}</button><button class="pos" data-act="list" aria-label="Workout overview">${a.x+1} / ${a.ex.length}</button><button class="gh" data-act="nextex" aria-label="Next exercise">${I.right}</button></div>
-   <button class="gh mr" data-act="addex" data-from="log" aria-label="Add exercise">${I.plus}</button></div>
-  <div class="segs">${segs}</div>
+  return `<div class="scr" id="log">${head}
   <div class="body"><h1 style="padding:6px 0 8px">${esc(e.name)}</h1><div class="grid thead"><span>Set</span><span>${noKg?'':'Kg'}</span><span>${unit}</span><span></span></div>${sets}
    <div class="setops"><button class="quiet" data-act="addset">+ Add set</button>${e.sets.length>1&&!last.done?'<button class="quiet" data-act="rmset">Remove last</button>':''}</div></div>
   ${ctl}</div>`},
@@ -618,13 +629,16 @@ function startWorkout(p,force){
   S.active={pid:p.id,name:p.name,startAt:Date.now(),endAt:0,x:0,s:0,restEnd:0,full:false,ex:p.ex.map(e=>({name:e.name,type:typeOf(e),sets:e.sets.map(s=>({kg:s.kg,reps:s.reps,done:false}))}))};
   save();audio();go({name:'log'});
 }
-const canFlip=by=>{const a=A();return !!a&&a.x+by>=0&&a.x+by<a.ex.length};
+const canFlip=by=>{const a=A();if(!a)return false;if(V.fin)return by<0;return a.x+by>=0&&a.x+by<=a.ex.length}; // one step past the last exercise is the finish card
 const panes=()=>[...document.querySelectorAll('#log .body,#log .ctl')]; // the part of the exercise screen that slides
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Moves to the previous/next exercise; the new exercise slides in from the side it came from
 function flip(by){
   const a=A();if(!a||!canFlip(by))return;
-  a.x+=by;a.s=firstOpen(a.ex[a.x]);save();render();
+  if(V.fin)V.fin=false;
+  else if(a.x+by===a.ex.length)V.fin=true;
+  else{a.x+=by;a.s=firstOpen(a.ex[a.x]);save()}
+  render();
   if(!calm())panes().forEach(el=>el.classList.add(by>0?'in-r':'in-l'));
 }
 /* Add exercise: search the list (chips only filter it), or create a new exercise with its own body part and way of logging */
