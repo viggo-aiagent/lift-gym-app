@@ -41,6 +41,10 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .crumb{flex:0 1 auto;min-width:0;height:44px;margin-left:-10px;display:flex;align-items:center;gap:2px;font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--g)}
 .crumb .ar{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--w)}
 .crumb .pn{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#log{overflow-x:hidden}
+@keyframes inR{from{transform:translateX(70%);opacity:0}to{transform:none;opacity:1}}
+@keyframes inL{from{transform:translateX(-70%);opacity:0}to{transform:none;opacity:1}}
+#log .in-r{animation:inR .2s ease-out}#log .in-l{animation:inL .2s ease-out}
 .carw{display:flex;flex-direction:column;gap:12px;padding-bottom:20px}
 .car{display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .car::-webkit-scrollbar{display:none}
@@ -205,7 +209,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.5.0'; // keep in step with sw.js
+const VERSION='1.5.1'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -614,7 +618,15 @@ function startWorkout(p,force){
   S.active={pid:p.id,name:p.name,startAt:Date.now(),endAt:0,x:0,s:0,restEnd:0,full:false,ex:p.ex.map(e=>({name:e.name,type:typeOf(e),sets:e.sets.map(s=>({kg:s.kg,reps:s.reps,done:false}))}))};
   save();audio();go({name:'log'});
 }
-function flip(by){const a=A();if(!a)return;const i=a.x+by;if(i<0||i>=a.ex.length)return;a.x=i;a.s=firstOpen(a.ex[i]);save();render()}
+const canFlip=by=>{const a=A();return !!a&&a.x+by>=0&&a.x+by<a.ex.length};
+const panes=()=>[...document.querySelectorAll('#log .body,#log .ctl')]; // the part of the exercise screen that slides
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Moves to the previous/next exercise; the new exercise slides in from the side it came from
+function flip(by){
+  const a=A();if(!a||!canFlip(by))return;
+  a.x+=by;a.s=firstOpen(a.ex[a.x]);save();render();
+  if(!calm())panes().forEach(el=>el.classList.add(by>0?'in-r':'in-l'));
+}
 /* Add exercise: search the list (chips only filter it), or create a new exercise with its own body part and way of logging */
 function addState(){
   const inLog=V.from==='log', pl=plan(V.id), target=inLog?(A()?A().ex:[]):(pl?pl.ex:[]);
@@ -777,6 +789,16 @@ function gStart(ev){
 function gMove(ev){
   const p=pt(ev);
   if(press){if(Math.abs(p.x-press.x)>8||Math.abs(p.y-press.y)>8){clearTimeout(press.timer);press=null}else press.y=p.y;return}
+  if(sw&&!drag&&V.name==='log'&&ev.type==='touchmove'){ // exercise screen: the card follows the finger sideways
+    const dx=p.x-sw.x,dy=p.y-sw.y;
+    if(!sw.h){if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5)sw.h=true;else if(Math.abs(dy)>12)sw=null}
+    if(sw&&sw.h){
+      if(ev.cancelable)ev.preventDefault();
+      const t=canFlip(dx<0?1:-1)?dx:dx*0.25; // at the first/last exercise it only gives a little
+      if(!calm())panes().forEach(el=>{el.style.transition='none';el.style.transform='translateX('+t+'px)';el.style.opacity=String(Math.max(0.3,1-Math.abs(t)/500))});
+    }
+    return;
+  }
   if(!drag)return;
   if(ev.cancelable)ev.preventDefault();
   const pl=plan(V.id), list=drag.home?(V.name==='programs'?S.programs:S.plans):(pl?pl.ex:null); if(!list)return;
@@ -791,7 +813,13 @@ function gMove(ev){
 function gEnd(ev){
   if(press){clearTimeout(press.timer);press=null}
   if(drag){drag=null;noClickUntil=Date.now()+350;save();render();sw=null;return}
-  if(sw&&ev.type==='touchend'&&V.name==='log'){const p=pt(ev),dx=p.x-sw.x,dy=p.y-sw.y;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)flip(dx<0?1:-1)}
+  if(sw&&sw.h&&V.name==='log'){
+    const dx=pt(ev).x-sw.x, by=dx<0?1:-1, els=panes();
+    if(ev.type==='touchend'&&Math.abs(dx)>60&&canFlip(by)){
+      if(calm())flip(by);
+      else{els.forEach(el=>{el.style.transition='transform .13s ease-in,opacity .13s ease-in';el.style.transform='translateX('+(by>0?-110:110)+'%)';el.style.opacity='0'});setTimeout(()=>{if(V.name==='log')flip(by)},130)}
+    }else els.forEach(el=>{el.style.transition='transform .18s ease-out,opacity .18s ease-out';el.style.transform='';el.style.opacity=''});
+  }
   sw=null;
 }
 document.addEventListener('touchstart',gStart,{passive:true});
