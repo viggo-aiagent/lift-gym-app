@@ -41,6 +41,29 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .crumb{flex:0 1 auto;min-width:0;height:44px;margin-left:-10px;display:flex;align-items:center;gap:2px;font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--g)}
 .crumb .ar{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--w)}
 .crumb .pn{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.carw{display:flex;flex-direction:column;gap:12px;padding-bottom:20px}
+.car{display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.car::-webkit-scrollbar{display:none}
+.car .sl{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:12px}
+.kpi{display:flex;flex-direction:column;gap:16px;background:var(--t);padding:16px 18px 18px;text-align:center}
+.kpi .cap,.kpi i{font:600 10px Inter,sans-serif;letter-spacing:1.5px;color:#6E6E73}
+.kpi .vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi .vals span{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.kpi b{font:900 30px/1 Orbitron,sans-serif;white-space:nowrap}
+.days{display:grid;gap:6px}.days.mo{gap:3px}
+.days span{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.days u{width:100%;height:10px;background:var(--t);border:2px solid var(--t);text-decoration:none}
+.days i{height:10px;font:700 10px/1 Inter,sans-serif;letter-spacing:1px;white-space:nowrap;color:var(--g)}
+.days .td u{border-color:var(--w)}.days .td i{color:var(--w)}
+.days .on u{background:var(--y);border-color:var(--y)}
+.dots{align-self:center;display:flex;align-items:center;gap:6px;height:20px;padding:0 12px}
+.dots span{width:6px;height:6px;background:#3A3A3D}.dots span.on{background:var(--w)}
+.sec{padding-bottom:10px}
+.sech{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding-top:12px}
+.cta.two{height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 14px}
+.cta.two .sm{font:700 11px Inter,sans-serif;letter-spacing:1.5px}
+.cta.two .big{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.none{padding:14px 12px 6px;font:500 13px/1.4 Inter,sans-serif;text-transform:none;color:var(--g)}
 .card.on{box-shadow:inset 4px 0 0 var(--y)}
 .row .chev{flex:0 0 auto;display:flex;color:var(--g)}
 .wm{font:900 22px Orbitron,sans-serif;letter-spacing:6px}
@@ -182,7 +205,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.4.0'; // keep in step with sw.js
+const VERSION='1.5.0'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -225,6 +248,17 @@ function programs(d){
 let S=load(), V={name:'splash'}, installEvt=null;
 const prog=()=>S.programs.find(g=>g.id===S.program)||S.programs[0];
 const progOf=p=>S.programs.find(g=>g.plans.includes(p));
+const nextPlan=()=>{const p=plan(S.next);return p&&p.ex.length&&S.plans.includes(p)?p:S.plans.find(x=>x.ex.length)};
+// Home stats for this week (k=0, Monday to Sunday) or this month (k=1): totals plus one mark per day
+function stats(k){
+  const now=new Date(), d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), wd=(d0.getDay()+6)%7;
+  const from=k?new Date(now.getFullYear(),now.getMonth(),1):new Date(now.getFullYear(),now.getMonth(),now.getDate()-wd), f=from.getTime();
+  const n=k?new Date(now.getFullYear(),now.getMonth()+1,0).getDate():7, ti=k?now.getDate()-1:wd;
+  const hs=S.history.filter(x=>x.startAt>=f), dayOf=x=>{const d=new Date(x.startAt);return Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()-f)/86400000)};
+  const mins=hs.reduce((t,x)=>t+(x.min||0),0);
+  return {n:hs.length,sets:hs.reduce((t,x)=>t+(x.sets||0),0),time:mins>=60?Math.floor(mins/60)+'h '+(mins%60)+'m':mins+'m',
+    days:Array.from({length:n},(_,i)=>({l:k?(i%7===0?i+1:''):'MTWTFSS'[i],on:hs.some(x=>dayOf(x)===i),today:i===ti}))};
+}
 const nWk=n=>n+(n===1?' workout':' workouts');
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save on this phone')}}
 const plan=id=>{for(const g of S.programs){const p=g.plans.find(x=>x.id===id);if(p)return p}};
@@ -344,26 +378,40 @@ const views={
 splash(){return `<button class="scr splash" data-act="home" aria-label="Open LIFT"><span class="grow"></span>${LOGO}<span class="fg">Fitness Gym</span><span class="grow"></span><span class="el">Elevate.</span><span class="sver">v${VERSION}</span></button>`},
 
 home(){
+  const a=A(), g=prog();
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  let inst='';
+  if(!standalone&&!S.dismissed){
+    if(installEvt)inst=`<div class="install"><span class="tx">Install LIFT on your home screen. Works offline.</span><button class="go" data-act="install">Install</button><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
+    else if(ios)inst=`<div class="install"><span class="tx">To install: tap Share, then “Add to Home Screen”.</span><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
+  }
+  const slide=k=>{const s=stats(k);return `<div class="sl"><div class="kpi"><span class="cap">${k?'This month':'This week'}</span><div class="vals"><span><b>${s.n}</b><i>Workouts</i></span><span><b>${s.sets}</b><i>Sets</i></span><span><b>${s.time}</b><i>Time</i></span></div></div>
+    <div class="days${k?' mo':''}" style="grid-template-columns:repeat(${s.days.length},minmax(0,1fr))">${s.days.map(d=>`<span class="${d.on?'on':''}${d.today?' td':''}"><u></u><i>${d.l}</i></span>`).join('')}</div></div>`};
+  const rec=S.history.map((x,i)=>`<button class="row trow" data-act="hist" data-i="${i}"><span class="nm"><span>${esc(x.name)}</span><span class="dim">${new Date(x.startAt).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${x.min} min · ${x.sets} sets</span></span><span class="chev">${I.right}</span></button>`).reverse().slice(0,3).join('');
+  const nx=nextPlan(), done=a?a.ex.reduce((t,e)=>t+e.sets.filter(s=>s.done).length,0):0, all=a?a.ex.reduce((t,e)=>t+e.sets.length,0):0;
+  const cta=a||nx?`<button class="cta two" data-act="start"><span class="sm">${a?`Resume · ${done} of ${all} sets done`:'Start next workout'}</span><span class="big">${esc(a?a.name:nx.name)}</span></button>`:'<button class="cta" data-act="newplan">New workout</button>';
+  return `<div class="scr"><div class="top"><span class="wm">LIFT</span></div>
+  <div class="body">${inst}
+  <div class="carw"><div class="car" id="car">${slide(0)}${slide(1)}</div><button class="dots" data-act="carnext" aria-label="Switch between week and month"><span class="${V.slide?'':'on'}"></span><span class="${V.slide?'on':''}"></span></button></div>
+  <span class="dim sec">Program</span>
+  <button class="card" data-act="prog">${`<span class="col"><span class="nm">${esc(g.name)}</span><span class="dim">${nWk(g.plans.length)}</span></span>`}<span class="chev">${I.right}</span></button>
+  ${rec?`<div class="sech"><span class="dim">History</span><button class="quiet sub" data-act="history">View all</button></div>${rec}`:''}
+  </div>${cta}</div>`},
+
+prog(){
   const a=A(), ed=!!V.edit;
   const cards=S.plans.map((p,i)=>{
     const info=`<span class="col"><span class="nm">${ed&&V.ask===p.id?'Delete '+esc(p.name)+'?':esc(p.name)}</span><span class="dim">${ed&&V.ask===p.id?'History is kept':(p.last?'Last · '+when(p.last):p.ex.length+(p.ex.length===1?' exercise':' exercises'))}</span></span>`;
     if(ed&&V.ask===p.id)return `<div class="card ask" data-i="${i}">${info}<button data-act="nodel">Cancel</button><button class="yes" data-act="yesdel" data-id="${p.id}">Delete</button></div>`;
     if(ed)return `<div class="card ed" data-i="${i}">${info}<button class="rb" data-act="askdel" data-id="${p.id}" aria-label="Delete ${esc(p.name)}">${I.x}</button><span class="rb" aria-hidden="true">${I.grip}</span></div>`;
-    const act=a&&a.pid===p.id, tag=act?'Active':(!a&&S.next===p.id?'Next':'');
+    const act=a&&a.pid===p.id, tag=act?'In progress':(!a&&S.next===p.id?'Next':'');
     return `<button class="card" data-act="open" data-id="${p.id}">${info}${tag?`<span class="tag">${tag}</span>`:''}<span class="chev">${I.right}</span></button>`}).join('');
-  const can=ed||a||S.plans.some(p=>p.ex.length);
-  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  let inst='';
-  if(!ed&&!standalone&&!S.dismissed){
-    if(installEvt)inst=`<div class="install"><span class="tx">Install LIFT on your home screen. Works offline.</span><button class="go" data-act="install">Install</button><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
-    else if(ios)inst=`<div class="install"><span class="tx">To install: tap Share, then “Add to Home Screen”.</span><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
-  }
   const g=prog();
-  return `<div class="scr"><div class="top"><span class="wm">LIFT</span>${ed?'':'<div class="hbtns"><button class="quiet sub" data-act="programs">Programs</button><button class="quiet sub" data-act="homeedit">Edit</button><button class="quiet sub" data-act="history">History</button></div>'}</div>
+  return `<div class="scr"><div class="top"><button class="gh ml" data-act="${ed?'prog':'home'}" aria-label="Back">${I.left}</button>${ed?'':'<div class="hbtns"><button class="quiet sub" data-act="programs">Programs</button><button class="quiet sub" data-act="progedit">Edit</button></div>'}</div>
   <div class="ttl">${ed?`<input class="name-in" id="gname" aria-label="Program name" maxlength="24" value="${esc(g.name)}" autocomplete="off">`:`<h1>${esc(g.name)}</h1>`}<span class="dim">${ed?(S.plans.length>1?'Hold a workout, then drag to reorder':S.plans.length?'Tap ✕ to delete a workout':'Add workouts below'):nWk(S.plans.length)}</span></div>
-  <div class="body">${inst}${cards}<button class="quiet" data-act="newplan">+ New workout</button></div>
-  ${can?`<button class="cta" data-act="${ed?'home':'start'}">${ed?'Save':a?'Resume':'Start'}</button>`:''}</div>`},
+  <div class="body">${cards}${!ed&&!S.plans.length?'<span class="none">No workouts in this program yet.</span>':''}<button class="quiet" data-act="newplan">+ New workout</button></div>
+  ${ed?'<button class="cta" data-act="prog">Save</button>':''}</div>`},
 
 programs(){
   const ed=!!V.edit;
@@ -373,7 +421,7 @@ programs(){
     if(ask)return `<div class="card ask" data-i="${i}">${info}<button data-act="nodel">Cancel</button><button class="yes" data-act="pyesdel" data-id="${g.id}">Delete</button></div>`;
     if(ed)return `<div class="card ed" data-i="${i}">${info}${on?tag:`<button class="rb" data-act="askdel" data-id="${g.id}" aria-label="Delete ${esc(g.name)}">${I.x}</button>`}<span class="rb" aria-hidden="true">${I.grip}</span></div>`;
     return `<button class="card${on?' on':''}" data-act="popen" data-id="${g.id}">${info}${tag}<span class="chev">${I.right}</span></button>`}).join('');
-  return `<div class="scr"><div class="top"><button class="gh ml" data-act="${ed?'programs':'home'}" aria-label="Back">${I.left}</button>${ed?'':'<button class="quiet sub" data-act="pedit">Edit</button>'}</div>
+  return `<div class="scr"><div class="top"><button class="gh ml" data-act="${ed?'programs':'prog'}" aria-label="Back">${I.left}</button>${ed?'':'<button class="quiet sub" data-act="pedit">Edit</button>'}</div>
   <div class="ttl"><h1>Programs</h1>${ed?`<span class="dim">${S.programs.length>1?'Hold a program, then drag to reorder':'Open a program to rename it'}</span>`:''}</div>
   <div class="body">${cards}<button class="quiet" data-act="newprog">+ New program</button></div>
   ${ed?'<button class="cta" data-act="programs">Save</button>':''}</div>`},
@@ -397,7 +445,7 @@ ptemplate(){
 templates(){
   const lv=TPL.levels.includes(V.level)?V.level:'All';
   const rows=TPL.workouts.filter(w=>lv==='All'||w.level===lv).map(w=>`<button class="row trow" data-act="topen" data-n="${esc(w.name)}"><span class="nm"><span>${esc(w.name)}</span><span class="dim">${lv==='All'?esc(w.level)+' · ':''}${w.ex.length} exercise${w.ex.length===1?'':'s'}</span></span><span class="chev">${I.right}</span></button>`).join('');
-  return `<div class="scr"><div class="top"><div class="ttl"><h1>New workout</h1><span class="dim into">Adds to ${esc(prog().name)}</span></div><button class="gh mr" data-act="home" aria-label="Cancel">${I.x}</button></div>
+  return `<div class="scr"><div class="top"><div class="ttl"><h1>New workout</h1><span class="dim into">Adds to ${esc(prog().name)}</span></div><button class="gh mr" data-act="tcancel" aria-label="Cancel">${I.x}</button></div>
   <button class="blank" data-act="blankplan">${I.plus}Blank workout</button>
   <div class="fchips tl">${['All'].concat(TPL.levels).map(x=>`<button class="${x===lv?'on':''}" data-act="tlevel" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div class="body">${rows}</div></div>`},
@@ -415,7 +463,7 @@ plan(){
   const p=plan(V.id); if(!p){V={name:'home'};return views.home()}
   const ed=!!V.edit;
   const rows=p.ex.map((e,i)=>`<div class="row${ed?' ed':''}" data-i="${i}"><span class="n">${i+1}</span><span class="nm">${esc(e.name)}</span>${ed?`<button class="rb" data-act="rm" data-i="${i}" aria-label="Remove ${esc(e.name)}">${I.x}</button><span class="rb" aria-hidden="true">${I.grip}</span>`:`<span class="dim">${typeOf(e)==='minutes'?e.sets[0].reps+' min':e.sets.length+(e.sets.length===1?' set':' sets')}</span>`}</div>`).join('');
-  return `<div class="scr"><div class="top"><button class="crumb" data-act="${ed?'canceledit':'home'}" aria-label="Back"><span class="ar">${I.left}</span><span class="pn">${esc((progOf(p)||prog()).name)}</span></button>${ed?'':'<button class="quiet sub" data-act="edit">Edit</button>'}</div>
+  return `<div class="scr"><div class="top"><button class="crumb" data-act="${ed?'canceledit':'prog'}" aria-label="Back"><span class="ar">${I.left}</span><span class="pn">${esc((progOf(p)||prog()).name)}</span></button>${ed?'':'<button class="quiet sub" data-act="edit">Edit</button>'}</div>
   <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px">${ed?`<input class="name-in" id="pname" aria-label="Workout name" maxlength="24" value="${esc(p.name)}" autocomplete="off">`:`<h1>${esc(p.name)}</h1>`}<span class="dim">${ed?(p.ex.length>1?'Hold a row, then drag to reorder':'Add exercises below'):p.ex.length+(p.ex.length===1?' exercise':' exercises')}</span></div>
   <div class="body" id="rows">${rows}<button class="quiet" data-act="addex" data-from="plan">+ Add exercise</button></div>
   ${ed?'<button class="cta" data-act="saveplan">Save</button>':(p.ex.length?'<button class="cta" data-act="startplan">Start</button>':'')}</div>`},
@@ -490,6 +538,7 @@ function render(){
   app.innerHTML=views[V.name]();
   lastView=V.name;
   const nb=app.querySelector('.body'); if(nb&&keep)nb.scrollTop=keep;
+  const car=$('#car'); if(car){if(V.slide)car.scrollLeft=car.scrollWidth;car.onscroll=()=>{const k=car.scrollLeft>car.clientWidth/2?1:0;if(k!==(V.slide?1:0)){V.slide=k;car.parentNode.querySelectorAll('.dots span').forEach((d,i)=>d.classList.toggle('on',i===k))}}}
   if(V.name==='log')wake();else{unwake();showUpdate()}
 }
 function go(v){closeAsk();V=v;render()}
@@ -626,28 +675,31 @@ const ACT={
   dlgyes(){const f=dlg&&dlg.onYes,on=!!(dlg&&dlg.check&&dlg.check.on);closeAsk();if(f)f(on)},
   dlgcheck(){if(!dlg||!dlg.check)return;dlg.check.on=!dlg.check.on;const e=$('#dlg');if(e)e.innerHTML=modalHTML(dlg)},
   open(el){const id=+el.dataset.id,a=A();go(a&&a.pid===id?{name:'list'}:{name:'plan',id})},
-  newplan(){go({name:'templates',level:'All'})},
+  newplan(){go({name:'templates',level:'All',from:V.name==='home'?'home':'prog'})},
+  tcancel(){go({name:V.from==='home'?'home':'prog'})},
+  prog(){save();go({name:'prog'})},
+  progedit(){go({name:'prog',edit:true,ask:0})},
+  carnext(){const c=$('#car');if(c)c.scrollTo({left:V.slide?0:c.scrollWidth,behavior:'smooth'})},
   blankplan(){const p={id:S.seq++,name:'New workout',last:0,ex:[]};S.plans.push(p);save();go({name:'plan',id:p.id,edit:true,isNew:true})},
   tlevel(el){V.level=el.dataset.p;V.sy=0;render();const b=$('#app .body');if(b)b.scrollTop=0},
-  topen(el){const w=tplFind(el.dataset.n);if(!w)return render();const b=$('#app .body');go({name:'template',w,level:V.level,sy:b?b.scrollTop:0})}, // keeps its own copy, so a list refresh cannot change what is being previewed
-  tback(){if(V.back)return go(V.back);const sy=V.sy||0;go({name:'templates',level:V.level});const b=$('#app .body');if(b)b.scrollTop=sy},
+  topen(el){const w=tplFind(el.dataset.n);if(!w)return render();const b=$('#app .body');go({name:'template',w,level:V.level,from:V.from,sy:b?b.scrollTop:0})}, // keeps its own copy, so a list refresh cannot change what is being previewed
+  tback(){if(V.back)return go(V.back);const sy=V.sy||0;go({name:'templates',level:V.level,from:V.from});const b=$('#app .body');if(b)b.scrollTop=sy},
   tadd(){const w=V.w;if(!w||V.ro)return;const p=fromTpl(w,tplTypes());S.plans.push(p);save();go({name:'plan',id:p.id});toast('Added to '+prog().name)},
   programs(){go({name:'programs'})},
   pedit(){go({name:'programs',edit:true,ask:0})},
-  popen(el){const g=S.programs.find(x=>x.id===+el.dataset.id);if(g){S.program=g.id;save()}go({name:'home'})}, // opening a program makes it the active one
+  popen(el){const g=S.programs.find(x=>x.id===+el.dataset.id);if(g){S.program=g.id;save()}go({name:'prog'})}, // opening a program makes it the active one
   pyesdel(el){const g=S.programs.find(x=>x.id===+el.dataset.id);if(g&&g.id!==S.program&&S.programs.length>1){S.programs=S.programs.filter(x=>x!==g);save()}V.ask=0;render()},
   newprog(){go({name:'ptemplates',level:'All'})},
-  blankprog(){addProgram('New program',[]);go({name:'home',edit:true,ask:0})},
+  blankprog(){addProgram('New program',[]);go({name:'prog',edit:true,ask:0})},
   gopen(el){const g=TPL.programs.find(x=>x.name===el.dataset.n);if(!g)return render();const b=$('#app .body');go({name:'ptemplate',g:{name:g.name,level:g.level,ws:g.workouts.map(tplFind).filter(Boolean)},level:V.level,sy:b?b.scrollTop:0})},
   gback(){const sy=V.sy||0;go({name:'ptemplates',level:V.level});const b=$('#app .body');if(b)b.scrollTop=sy},
   gwopen(el){const w=V.g&&V.g.ws[+el.dataset.i];if(w)go({name:'template',w,ro:true,level:V.level,back:V})},
-  gadd(){const g=V.g;if(!g)return;addProgram(g.name,g.ws);go({name:'home'});toast('Program added')},
-  start(){const a=A();if(a){audio();if(restLeft()>0)runTick();return go({name:'log'})}startWorkout(plan(S.next)&&plan(S.next).ex.length?plan(S.next):S.plans.find(p=>p.ex.length))},
+  gadd(){const g=V.g;if(!g)return;addProgram(g.name,g.ws);go({name:'prog'});toast('Program added')},
+  start(){const a=A();if(a){audio();if(restLeft()>0)runTick();return go({name:'log'})}const p=nextPlan();if(p)startWorkout(p)},
   startplan(){startWorkout(plan(V.id))},
   edit(){go({name:'plan',id:V.id,edit:true})},
   canceledit(){keepName();save();go({name:'plan',id:V.id})},
   saveplan(){keepName();save();go({name:'plan',id:V.id})},
-  homeedit(){go({name:'home',edit:true,ask:0})},
   askdel(el){V.ask=+el.dataset.id;render()},
   nodel(){V.ask=0;render()},
   yesdel(el){const p=plan(+el.dataset.id);if(p){S.plans=S.plans.filter(x=>x!==p);if(S.next===p.id)S.next=S.plans[0]?S.plans[0].id:0;save()}V.ask=0;render()},
