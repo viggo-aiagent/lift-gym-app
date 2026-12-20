@@ -160,7 +160,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.2.0'; // keep in step with sw.js
+const VERSION='1.2.1'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -404,14 +404,14 @@ function addBody(){
     <span class="dim">Body part</span><div class="npart">${np.map(x=>`<button class="${x===s.npart?'on':''}" data-act="npart" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     <span class="dim" style="padding-top:6px">How do you log it?</span><div class="nkind">${K.map(k=>`<button class="${s.kind===k[0]?'on':''}" data-act="kind" data-k="${k[0]}"><b>${k[1]}</b><span>${k[2]}</span></button>`).join('')}</div></div></div>`;
   }
-  const tl={reps:' · reps',seconds:' · sec',minutes:' · min',weight:''};
-  const rows=s.match.slice(0,80).map(e=>`<button class="jrow${V.pick===e.name?' cur':''}" data-act="pickex" data-n="${esc(e.name)}"><span class="nm">${esc(e.name)}</span><span class="pg">${esc(e.part)}${tl[e.type]}</span></button>`).join('');
+  const tl={reps:' · reps',seconds:' · sec',minutes:' · min',weight:''}, picks=V.picks||[];
+  const rows=s.match.slice(0,80).map(e=>`<button class="jrow${picks.includes(e.name)?' cur':''}" data-act="pickex" data-n="${esc(e.name)}"><span class="nm">${esc(e.name)}</span><span class="pg">${esc(e.part)}${tl[e.type]}</span></button>`).join('');
   return `<div class="fchips">${s.parts.map(x=>`<button class="${x===s.part?'on':''}" data-act="fpart" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div class="body">${s.isNew?`<button class="jrow crow" data-act="opencreate">${I.plus}<span class="nm">Create “${esc((V.typed||'').trim())}”</span></button>`:''}${rows}${!rows&&!s.isNew?`<div class="dim empty">${s.dup?'Already in this workout':'Nothing here yet. Type a name to add one.'}</div>`:''}</div>`;
 }
 function addCta(){
-  const ok=!!V.pick||!!V.creating;
-  return V.from==='log'?`<button class="quiet c${ok?' w':''}" data-act="addend">Add to end</button><button class="cta${ok?'':' off'}" data-act="addnext">Do it next</button>`:`<button class="cta${ok?'':' off'}" data-act="addend">Add</button>`;
+  const n=(V.picks||[]).length+(V.creating?1:0), ok=n>0, many=n>1;
+  return V.from==='log'?`<button class="quiet c${ok?' w':''}" data-act="addend">${many?'Add '+n+' to end':'Add to end'}</button><button class="cta${ok?'':' off'}" data-act="addnext">${many?'Do '+n+' next':'Do it next'}</button>`:`<button class="cta${ok?'':' off'}" data-act="addend">${many?'Add '+n:'Add'}</button>`;
 }
 function refreshAdd(){
   const box=$('#addres'), cta=$('#addcta'); if(!box||!cta)return;
@@ -421,15 +421,15 @@ function refreshAdd(){
 }
 function addExercise(mode){
   const inp=$('#exname'); if(inp)V.typed=inp.value;
-  const s=addState(), typed=(V.typed||'').trim().slice(0,28);
-  const hit=s.all.find(e=>e.name.toLowerCase()===(V.pick||typed).toLowerCase());
-  if(!hit&&!s.creating){toast(typed?'Tap Create to add a new exercise':'Pick an exercise or type a name');return}
-  const name=hit?hit.name:typed, type=hit?hit.type:s.kind;
-  if(s.target.some(e=>e.name.toLowerCase()===name.toLowerCase())){toast('Already in this workout');return}
-  if(!hit){S.custom=S.custom||[];S.custom.unshift({name,part:s.npart,type})}
-  const mk=done=>({name,type,sets:newSets(type,done)});
-  if(V.from==='log'){const a=A();if(!a)return go({name:'home'});if(mode==='next')a.ex.splice(a.x+1,0,mk(true));else a.ex.push(mk(true));save();go({name:'log'})}
-  else{const pl=plan(V.id);if(!pl)return go({name:'home'});pl.ex.push(mk(false));save();go({name:'plan',id:pl.id,edit:V.wasEdit})}
+  const s=addState(), typed=(V.typed||'').trim().slice(0,28), taken=new Set(s.target.map(e=>e.name.toLowerCase())), items=[];
+  const take=(name,type)=>{const k=name.toLowerCase();if(taken.has(k))return;taken.add(k);items.push({name,type})};
+  (V.picks||[]).forEach(n=>{const hit=s.all.find(e=>e.name===n);if(hit)take(hit.name,hit.type)}); // in the order they were tapped
+  if(s.creating&&typed){S.custom=S.custom||[];S.custom.unshift({name:typed,part:s.npart,type:s.kind});take(typed,s.kind)}
+  if(!items.length){toast(typed&&s.isNew?'Tap Create to add a new exercise':'Pick an exercise or type a name');return}
+  const mk=done=>items.map(it=>({name:it.name,type:it.type,sets:newSets(it.type,done)}));
+  if(V.from==='log'){const a=A();if(!a)return go({name:'home'});if(mode==='next')a.ex.splice(a.x+1,0,...mk(true));else a.ex.push(...mk(true));save();go({name:'log'})}
+  else{const pl=plan(V.id);if(!pl)return go({name:'home'});pl.ex.push(...mk(false));save();go({name:'plan',id:pl.id,edit:V.wasEdit})}
+  if(items.length>1)toast(items.length+' exercises added');
 }
 function keepName(){const p=plan(V.id), i=$('#pname');if(p&&i){const n=i.value.trim().slice(0,24);if(n)p.name=n}}
 
@@ -450,11 +450,11 @@ const ACT={
   nodel(){V.ask=0;render()},
   yesdel(el){const p=plan(+el.dataset.id);if(p){S.plans=S.plans.filter(x=>x!==p);if(S.next===p.id)S.next=S.plans[0]?S.plans[0].id:0;save()}V.ask=0;render()},
   rm(el){const p=plan(V.id);if(!p)return;keepName();p.ex.splice(+el.dataset.i,1);save();render()},
-  addex(el){const from=el.dataset.from;if(from==='plan')keepName(),save();go({name:'add',from,id:V.id,wasEdit:!!V.edit,typed:'',pick:'',part:'All',create:false,npart:'',kind:''})},
+  addex(el){const from=el.dataset.from;if(from==='plan')keepName(),save();go({name:'add',from,id:V.id,wasEdit:!!V.edit,typed:'',picks:[],part:S.lastPart||'All',create:false,npart:'',kind:''})},
   canceladd(){go(V.from==='log'?{name:'log'}:{name:'plan',id:V.id,edit:V.wasEdit})},
-  fpart(el){V.part=el.dataset.p;V.pick='';refreshAdd()},
-  pickex(el){V.pick=V.pick===el.dataset.n?'':el.dataset.n;refreshAdd()},
-  opencreate(){V.create=true;V.pick='';refreshAdd()},
+  fpart(el){V.part=el.dataset.p;S.lastPart=V.part;save();refreshAdd()}, // the filter is remembered for next time
+  pickex(el){const n=el.dataset.n,ps=V.picks=V.picks||[],i=ps.indexOf(n);if(i<0)ps.push(n);else ps.splice(i,1);refreshAdd()},
+  opencreate(){V.create=true;refreshAdd()},
   backlist(){V.create=false;refreshAdd()},
   npart(el){V.npart=el.dataset.p;refreshAdd()},
   kind(el){V.kind=el.dataset.k;refreshAdd()},
@@ -501,7 +501,7 @@ document.addEventListener('click',ev=>{
   const f=ACT[el.dataset.act]; if(!f)return;
   try{f(el)}catch(e){console.error(e);if(!A()&&(V.name==='log'||V.name==='list'))go({name:'home'})}
 });
-document.addEventListener('input',ev=>{if(ev.target.id==='exname'){V.typed=ev.target.value;V.pick='';refreshAdd()}});
+document.addEventListener('input',ev=>{if(ev.target.id==='exname'){V.typed=ev.target.value;refreshAdd()}});
 document.addEventListener('keydown',ev=>{if(ev.key!=='Enter')return;if(ev.target.id==='pname')ev.target.blur();if(ev.target.id==='exname')ev.target.blur()});
 
 /* ---------- gestures: swipe between exercises, hold-then-drag to reorder ---------- */
