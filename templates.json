@@ -1,6 +1,16 @@
 {
-  "rev": 1,
+  "rev": 2,
   "levels": ["Beginner", "Intermediate", "Advanced"],
+  "programs": [
+    {"name": "Machine Start", "level": "Beginner", "workouts": ["Full Body Machines"]},
+    {"name": "5×5 Strength", "level": "Beginner", "workouts": ["5×5 Strength A", "5×5 Strength B"]},
+    {"name": "Home Bodyweight", "level": "Beginner", "workouts": ["Bodyweight Basics"]},
+    {"name": "Upper / Lower", "level": "Intermediate", "workouts": ["Upper", "Lower"]},
+    {"name": "Push Pull Legs", "level": "Intermediate", "workouts": ["Push", "Pull", "Legs"]},
+    {"name": "Home Bodyweight Plus", "level": "Intermediate", "workouts": ["Bodyweight Strength"]},
+    {"name": "Body Part Split", "level": "Advanced", "workouts": ["Chest", "Back", "Shoulders", "Legs High Volume", "Arms"]},
+    {"name": "Power & Size", "level": "Advanced", "workouts": ["Upper Power", "Lower Power", "Upper Size", "Lower Size"]}
+  ],
   "workouts": [
     {"name": "Full Body Machines", "level": "Beginner", "where": "Gym", "exercises": [
       {"name": "Leg Press", "sets": 3, "reps": 12},

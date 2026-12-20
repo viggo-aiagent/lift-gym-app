@@ -35,7 +35,14 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .quiet{flex:0 0 auto;height:44px;text-align:left;color:var(--g);font:700 13px Inter,sans-serif;letter-spacing:1.5px}
 .quiet.w{color:var(--w)}.quiet.c{text-align:center;width:100%}
 .quiet.sub{font-size:12px}
-.hbtns{display:flex;gap:20px}
+.hbtns{flex:0 0 auto;display:flex;gap:18px}
+.ttl{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ttl .into{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb{flex:0 1 auto;min-width:0;height:44px;margin-left:-10px;display:flex;align-items:center;gap:2px;font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--g)}
+.crumb .ar{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--w)}
+.crumb .pn{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.on{box-shadow:inset 4px 0 0 var(--y)}
+.row .chev{flex:0 0 auto;display:flex;color:var(--g)}
 .wm{font:900 22px Orbitron,sans-serif;letter-spacing:6px}
 .splash .sver{font:500 11px Inter,sans-serif;letter-spacing:1.5px;color:#6B6B70;margin-top:-12px}
 .install{display:flex;align-items:center;gap:8px;background:var(--t);padding:10px 4px 10px 14px;margin-bottom:10px;box-shadow:inset 4px 0 0 var(--y)}
@@ -175,7 +182,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.3.0'; // keep in step with sw.js
+const VERSION='1.4.0'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -196,13 +203,31 @@ function seed(){
 function load(){
   try{
     const d=JSON.parse(localStorage.getItem(KEY));
-    if(d&&Array.isArray(d.plans)){d.history=d.history||[];d.seq=d.seq||d.plans.reduce((m,p)=>Math.max(m,p.id),0)+1;if(d.active&&!(d.active.ex&&d.active.ex.length))d.active=null;return d}
+    if(d&&(Array.isArray(d.plans)||Array.isArray(d.programs))){d.history=d.history||[];if(d.active&&!(d.active.ex&&d.active.ex.length))d.active=null;return programs(d)}
   }catch(e){}
-  return seed();
+  return programs(seed());
+}
+/* Programs own their workouts and exactly one is active. S.plans and S.next always mean "of the active program", so the rest of the app reads the same as before.
+   Data saved before programs existed (a flat list of workouts) becomes the first program. */
+function programs(d){
+  if(!Array.isArray(d.programs)||!d.programs.length){d.programs=[{id:1,name:'My Workouts',next:d.next||0,plans:Array.isArray(d.plans)?d.plans:[]}];d.program=1}
+  delete d.plans; delete d.next;
+  d.programs=d.programs.filter(g=>g&&Array.isArray(g.plans)); if(!d.programs.length)d.programs=[{id:1,name:'My Workouts',next:0,plans:[]}];
+  d.programs.forEach((g,i)=>{if(!(g.id>0))g.id=i+1;g.name=String(g.name||'Program').slice(0,24)});
+  d.pseq=Math.max(d.pseq||0,...d.programs.map(g=>g.id+1));
+  d.seq=Math.max(d.seq||0,...d.programs.flatMap(g=>g.plans.map(p=>p.id+1)),1);
+  if(!d.programs.some(g=>g.id===d.program))d.program=d.programs[0].id;
+  const cur=()=>d.programs.find(g=>g.id===d.program)||d.programs[0];
+  Object.defineProperty(d,'plans',{get:()=>cur().plans,set:x=>{cur().plans=x}}); // not enumerable, so they are not written to storage
+  Object.defineProperty(d,'next',{get:()=>cur().next,set:x=>{cur().next=x}});
+  return d;
 }
 let S=load(), V={name:'splash'}, installEvt=null;
+const prog=()=>S.programs.find(g=>g.id===S.program)||S.programs[0];
+const progOf=p=>S.programs.find(g=>g.plans.includes(p));
+const nWk=n=>n+(n===1?' workout':' workouts');
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save on this phone')}}
-const plan=id=>S.plans.find(p=>p.id===id);
+const plan=id=>{for(const g of S.programs){const p=g.plans.find(x=>x.id===id);if(p)return p}};
 const A=()=>S.active;
 const fmtKg=n=>String(Math.round(n*100)/100);
 const TYPES={weight:1,reps:1,seconds:1,minutes:1};
@@ -264,13 +289,25 @@ function cleanTpl(d){
   let levels=Array.isArray(d.levels)?d.levels.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,20)):[];
   ws.forEach(w=>{if(!levels.includes(w.level))levels.push(w.level)});
   levels=[...new Set(levels)].filter(x=>x!=='All'&&ws.some(w=>w.level===x)).slice(0,6);
-  return {rev:+d.rev||0,levels,workouts:ws};
+  // programs are named groups of the workouts above; a name that is not in this file is skipped
+  const progs=[],pseen=new Set();
+  (Array.isArray(d.programs)?d.programs:[]).slice(0,100).forEach(g=>{
+    if(!g||typeof g.name!=='string'||typeof g.level!=='string'||!Array.isArray(g.workouts))return;
+    const name=g.name.trim().slice(0,24),level=g.level.trim().slice(0,20),k=name.toLowerCase();
+    const list=[...new Set(g.workouts.filter(x=>typeof x==='string').map(x=>x.trim()))].filter(x=>ws.some(w=>w.name===x)).slice(0,14);
+    if(!name||!level||level==='All'||pseen.has(k)||!list.length)return; pseen.add(k); progs.push({name,level,workouts:list});
+  });
+  return {rev:+d.rev||0,levels,workouts:ws,programs:progs};
 }
 function baseTpl(){
-  return cleanTpl({rev:0,levels:['Beginner','Intermediate','Advanced'],workouts:'Full Body Machines|Beginner|Gym|Leg Press:3x12,Chest Press:3x12,Lat Pulldown:3x12,Shoulder Press:3x12,Seated Row:3x12,Seated Leg Curl:3x12,Plank:3x30##5×5 Strength A|Beginner|Gym|Barbell Squat:5x5,Barbell Bench Press:5x5,Barbell Row:5x5##5×5 Strength B|Beginner|Gym|Barbell Squat:5x5,Overhead Press:5x5,Deadlift:1x5##Bodyweight Basics|Beginner|Home|Bodyweight Squat:3x12,Incline Push-up:3x10,Glute Bridge:3x15,Superman:3x12,Reverse Lunge:3x10,Plank:3x30##Upper|Intermediate|Gym|Barbell Bench Press:4x8,Barbell Row:4x8,Dumbbell Shoulder Press:3x10,Lat Pulldown:3x10,Dumbbell Curl:3x12,Triceps Pushdown:3x12##Lower|Intermediate|Gym|Barbell Squat:4x8,Romanian Deadlift:3x10,Leg Press:3x12,Seated Leg Curl:3x12,Calf Raise:4x12,Hanging Leg Raise:3x12##Push|Intermediate|Gym|Barbell Bench Press:4x8,Incline Dumbbell Press:3x10,Overhead Press:3x8,Dumbbell Lateral Raise:3x15,Triceps Pushdown:3x12,Overhead Triceps Extension:3x12##Pull|Intermediate|Gym|Deadlift:3x5,Lat Pulldown:3x10,Barbell Row:3x8,Face Pull:3x15,Barbell Curl:3x10,Hammer Curl:3x12##Legs|Intermediate|Gym|Barbell Squat:4x8,Romanian Deadlift:3x10,Leg Press:3x12,Leg Extension:3x12,Seated Leg Curl:3x12,Calf Raise:4x12##Bodyweight Strength|Intermediate|Home|Push-up:4x12,Pull-up:4x6,Pike Push-up:3x8,Jump Squat:3x12,Single-Leg Glute Bridge:3x12,Hanging Leg Raise:3x10,Side Plank:3x30##Chest|Advanced|Gym|Barbell Bench Press:4x8,Incline Dumbbell Press:4x10,Chest Press:3x12,Cable Crossover:3x15,Dip:3x10##Back|Advanced|Gym|Deadlift:4x5,Pull-up:4x8,Barbell Row:4x8,Seated Row:3x12,Straight-Arm Pulldown:3x15##Shoulders|Advanced|Gym|Overhead Press:4x8,Dumbbell Lateral Raise:4x15,Rear Delt Fly:3x15,Face Pull:3x15,Dumbbell Shrug:3x12##Legs High Volume|Advanced|Gym|Barbell Squat:5x6,Leg Press:4x10,Romanian Deadlift:4x8,Leg Extension:3x15,Lying Leg Curl:3x12,Calf Raise:4x15##Arms|Advanced|Gym|Barbell Curl:4x10,Skull Crusher:4x10,Preacher Curl:3x12,Triceps Pushdown:3x12,Hammer Curl:3x12,Overhead Triceps Extension:3x12##Upper Power|Advanced|Gym|Barbell Bench Press:4x5,Barbell Row:4x5,Overhead Press:3x6,Pull-up:3x8,Barbell Curl:3x8,Skull Crusher:3x8##Lower Power|Advanced|Gym|Barbell Squat:4x5,Deadlift:3x5,Leg Press:4x10,Seated Leg Curl:3x8,Calf Raise:4x8##Upper Size|Advanced|Gym|Incline Dumbbell Press:4x10,Pec Fly:3x12,Seated Row:4x10,Lat Pulldown:3x12,Dumbbell Lateral Raise:3x15,Cable Curl:3x12,Triceps Pushdown:3x12##Lower Size|Advanced|Gym|Front Squat:4x10,Dumbbell Lunge:3x10,Leg Extension:3x12,Lying Leg Curl:3x12,Seated Calf Raise:4x12,Cable Crunch:3x15'.split('##').map(g=>{const f=g.split('|');
+  return cleanTpl({rev:0,levels:['Beginner','Intermediate','Advanced'],programs:'Machine Start|Beginner|Full Body Machines##5×5 Strength|Beginner|5×5 Strength A,5×5 Strength B##Home Bodyweight|Beginner|Bodyweight Basics##Upper / Lower|Intermediate|Upper,Lower##Push Pull Legs|Intermediate|Push,Pull,Legs##Home Bodyweight Plus|Intermediate|Bodyweight Strength##Body Part Split|Advanced|Chest,Back,Shoulders,Legs High Volume,Arms##Power & Size|Advanced|Upper Power,Lower Power,Upper Size,Lower Size'.split('##').map(g=>{const f=g.split('|');return {name:f[0],level:f[1],workouts:f[2].split(',')}}),workouts:'Full Body Machines|Beginner|Gym|Leg Press:3x12,Chest Press:3x12,Lat Pulldown:3x12,Shoulder Press:3x12,Seated Row:3x12,Seated Leg Curl:3x12,Plank:3x30##5×5 Strength A|Beginner|Gym|Barbell Squat:5x5,Barbell Bench Press:5x5,Barbell Row:5x5##5×5 Strength B|Beginner|Gym|Barbell Squat:5x5,Overhead Press:5x5,Deadlift:1x5##Bodyweight Basics|Beginner|Home|Bodyweight Squat:3x12,Incline Push-up:3x10,Glute Bridge:3x15,Superman:3x12,Reverse Lunge:3x10,Plank:3x30##Upper|Intermediate|Gym|Barbell Bench Press:4x8,Barbell Row:4x8,Dumbbell Shoulder Press:3x10,Lat Pulldown:3x10,Dumbbell Curl:3x12,Triceps Pushdown:3x12##Lower|Intermediate|Gym|Barbell Squat:4x8,Romanian Deadlift:3x10,Leg Press:3x12,Seated Leg Curl:3x12,Calf Raise:4x12,Hanging Leg Raise:3x12##Push|Intermediate|Gym|Barbell Bench Press:4x8,Incline Dumbbell Press:3x10,Overhead Press:3x8,Dumbbell Lateral Raise:3x15,Triceps Pushdown:3x12,Overhead Triceps Extension:3x12##Pull|Intermediate|Gym|Deadlift:3x5,Lat Pulldown:3x10,Barbell Row:3x8,Face Pull:3x15,Barbell Curl:3x10,Hammer Curl:3x12##Legs|Intermediate|Gym|Barbell Squat:4x8,Romanian Deadlift:3x10,Leg Press:3x12,Leg Extension:3x12,Seated Leg Curl:3x12,Calf Raise:4x12##Bodyweight Strength|Intermediate|Home|Push-up:4x12,Pull-up:4x6,Pike Push-up:3x8,Jump Squat:3x12,Single-Leg Glute Bridge:3x12,Hanging Leg Raise:3x10,Side Plank:3x30##Chest|Advanced|Gym|Barbell Bench Press:4x8,Incline Dumbbell Press:4x10,Chest Press:3x12,Cable Crossover:3x15,Dip:3x10##Back|Advanced|Gym|Deadlift:4x5,Pull-up:4x8,Barbell Row:4x8,Seated Row:3x12,Straight-Arm Pulldown:3x15##Shoulders|Advanced|Gym|Overhead Press:4x8,Dumbbell Lateral Raise:4x15,Rear Delt Fly:3x15,Face Pull:3x15,Dumbbell Shrug:3x12##Legs High Volume|Advanced|Gym|Barbell Squat:5x6,Leg Press:4x10,Romanian Deadlift:4x8,Leg Extension:3x15,Lying Leg Curl:3x12,Calf Raise:4x15##Arms|Advanced|Gym|Barbell Curl:4x10,Skull Crusher:4x10,Preacher Curl:3x12,Triceps Pushdown:3x12,Hammer Curl:3x12,Overhead Triceps Extension:3x12##Upper Power|Advanced|Gym|Barbell Bench Press:4x5,Barbell Row:4x5,Overhead Press:3x6,Pull-up:3x8,Barbell Curl:3x8,Skull Crusher:3x8##Lower Power|Advanced|Gym|Barbell Squat:4x5,Deadlift:3x5,Leg Press:4x10,Seated Leg Curl:3x8,Calf Raise:4x8##Upper Size|Advanced|Gym|Incline Dumbbell Press:4x10,Pec Fly:3x12,Seated Row:4x10,Lat Pulldown:3x12,Dumbbell Lateral Raise:3x15,Cable Curl:3x12,Triceps Pushdown:3x12##Lower Size|Advanced|Gym|Front Squat:4x10,Dumbbell Lunge:3x10,Leg Extension:3x12,Lying Leg Curl:3x12,Seated Calf Raise:4x12,Cable Crunch:3x15'.split('##').map(g=>{const f=g.split('|');
     return {name:f[0],level:f[1],exercises:f[3].split(',').map(x=>{const [n,sr]=x.split(':'),[s,r]=sr.split('x').map(Number);return {name:n,sets:s,reps:r}})}})});
 }
 let TPL=(()=>{try{return cleanTpl(JSON.parse(localStorage.getItem(TPLKEY)))}catch(e){return null}})()||baseTpl();
+if(!TPL.programs.length){ // a list saved before programs existed: use the built-in programs for now and fetch a fresh list straight away
+  TPL.programs=baseTpl().programs.map(g=>({name:g.name,level:g.level,workouts:g.workouts.filter(x=>TPL.workouts.some(w=>w.name===x))})).filter(g=>g.workouts.length);
+  try{localStorage.removeItem(TPLKEY+'-ts')}catch(e){}
+}
 async function syncTpl(){
   try{
     if(navigator.onLine===false||Date.now()-(+localStorage.getItem(TPLKEY+'-ts')||0)<LIB_EVERY)return;
@@ -279,16 +316,23 @@ async function syncTpl(){
     if(!r.ok)return;
     const tpl=cleanTpl(await r.json()); if(!tpl)return; // a broken file is ignored; the last good list stays
     TPL=tpl; localStorage.setItem(TPLKEY,JSON.stringify(tpl)); localStorage.setItem(TPLKEY+'-ts',String(Date.now()));
-    if(V.name==='templates')render(); // the preview is left alone so it cannot change under the user's finger
+    if(V.name==='templates'||V.name==='ptemplates')render(); // the preview is left alone so it cannot change under the user's finger
   }catch(e){}
 }
 const tplFind=name=>TPL.workouts.find(w=>w.name===name);
+const fromTpl=(w,types)=>({id:S.seq++,name:w.name,last:0,level:w.level,ex:w.ex.map(e=>{const t=tplType(e,types);return {name:e.name,type:t,sets:Array.from({length:e.sets},()=>({kg:t==='weight'?20:0,reps:e.reps}))}})});
+function addProgram(name,workouts){ // a new program becomes the active one
+  const types=tplTypes(),g={id:S.pseq++,name,next:0,plans:[]};
+  S.programs.push(g); S.program=g.id;
+  workouts.forEach(w=>g.plans.push(fromTpl(w,types)));
+  g.next=g.plans[0]?g.plans[0].id:0; save(); return g;
+}
 function tplType(e,types){return e.type||types[e.name.toLowerCase()]||'weight'}
 function tplTypes(){const m={};library().forEach(e=>{m[e.name.toLowerCase()]=e.type});return m}
 function library(){
   const seen=new Set(),out=[];
   const add=(e,mine)=>{const k=e.name.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({name:e.name,part:e.part||'Other',type:typeOf(e),mine})};
-  (S.custom||[]).forEach(e=>add(e,true)); LIB.exercises.forEach(e=>add(e,false)); S.plans.forEach(q=>q.ex.forEach(e=>add(e,true)));
+  (S.custom||[]).forEach(e=>add(e,true)); LIB.exercises.forEach(e=>add(e,false)); S.programs.forEach(g=>g.plans.forEach(q=>q.ex.forEach(e=>add(e,true))));
   return out;
 }
 function when(ms){const d=new Date(ms);return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
@@ -302,7 +346,7 @@ splash(){return `<button class="scr splash" data-act="home" aria-label="Open LIF
 home(){
   const a=A(), ed=!!V.edit;
   const cards=S.plans.map((p,i)=>{
-    const info=`<span class="col"><span class="nm">${ed&&V.ask===p.id?'Delete '+esc(p.name)+'?':esc(p.name)}</span><span class="dim">${ed&&V.ask===p.id?'History is kept':(p.last?'Last · '+when(p.last):p.ex.length+' exercises')}</span></span>`;
+    const info=`<span class="col"><span class="nm">${ed&&V.ask===p.id?'Delete '+esc(p.name)+'?':esc(p.name)}</span><span class="dim">${ed&&V.ask===p.id?'History is kept':(p.last?'Last · '+when(p.last):p.ex.length+(p.ex.length===1?' exercise':' exercises'))}</span></span>`;
     if(ed&&V.ask===p.id)return `<div class="card ask" data-i="${i}">${info}<button data-act="nodel">Cancel</button><button class="yes" data-act="yesdel" data-id="${p.id}">Delete</button></div>`;
     if(ed)return `<div class="card ed" data-i="${i}">${info}<button class="rb" data-act="askdel" data-id="${p.id}" aria-label="Delete ${esc(p.name)}">${I.x}</button><span class="rb" aria-hidden="true">${I.grip}</span></div>`;
     const act=a&&a.pid===p.id, tag=act?'Active':(!a&&S.next===p.id?'Next':'');
@@ -315,15 +359,45 @@ home(){
     if(installEvt)inst=`<div class="install"><span class="tx">Install LIFT on your home screen. Works offline.</span><button class="go" data-act="install">Install</button><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
     else if(ios)inst=`<div class="install"><span class="tx">To install: tap Share, then “Add to Home Screen”.</span><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
   }
-  return `<div class="scr"><div class="top"><span class="wm">LIFT</span>${ed?'':'<div class="hbtns"><button class="quiet sub" data-act="homeedit">Edit</button><button class="quiet sub" data-act="history">History</button></div>'}</div>
-  ${ed?`<span class="dim" style="flex:0 0 auto">${S.plans.length>1?'Hold a workout, then drag to reorder':'Tap ✕ to delete a workout'}</span>`:''}
+  const g=prog();
+  return `<div class="scr"><div class="top"><span class="wm">LIFT</span>${ed?'':'<div class="hbtns"><button class="quiet sub" data-act="programs">Programs</button><button class="quiet sub" data-act="homeedit">Edit</button><button class="quiet sub" data-act="history">History</button></div>'}</div>
+  <div class="ttl">${ed?`<input class="name-in" id="gname" aria-label="Program name" maxlength="24" value="${esc(g.name)}" autocomplete="off">`:`<h1>${esc(g.name)}</h1>`}<span class="dim">${ed?(S.plans.length>1?'Hold a workout, then drag to reorder':S.plans.length?'Tap ✕ to delete a workout':'Add workouts below'):nWk(S.plans.length)}</span></div>
   <div class="body">${inst}${cards}<button class="quiet" data-act="newplan">+ New workout</button></div>
   ${can?`<button class="cta" data-act="${ed?'home':'start'}">${ed?'Save':a?'Resume':'Start'}</button>`:''}</div>`},
+
+programs(){
+  const ed=!!V.edit;
+  const cards=S.programs.map((g,i)=>{
+    const on=g.id===S.program, ask=ed&&V.ask===g.id;
+    const info=`<span class="col"><span class="nm">${ask?'Delete '+esc(g.name)+'?':esc(g.name)}</span><span class="dim">${ask?'Deletes its workouts':nWk(g.plans.length)}</span></span>`, tag=on?'<span class="tag">Active</span>':'';
+    if(ask)return `<div class="card ask" data-i="${i}">${info}<button data-act="nodel">Cancel</button><button class="yes" data-act="pyesdel" data-id="${g.id}">Delete</button></div>`;
+    if(ed)return `<div class="card ed" data-i="${i}">${info}${on?tag:`<button class="rb" data-act="askdel" data-id="${g.id}" aria-label="Delete ${esc(g.name)}">${I.x}</button>`}<span class="rb" aria-hidden="true">${I.grip}</span></div>`;
+    return `<button class="card${on?' on':''}" data-act="popen" data-id="${g.id}">${info}${tag}<span class="chev">${I.right}</span></button>`}).join('');
+  return `<div class="scr"><div class="top"><button class="gh ml" data-act="${ed?'programs':'home'}" aria-label="Back">${I.left}</button>${ed?'':'<button class="quiet sub" data-act="pedit">Edit</button>'}</div>
+  <div class="ttl"><h1>Programs</h1>${ed?`<span class="dim">${S.programs.length>1?'Hold a program, then drag to reorder':'Open a program to rename it'}</span>`:''}</div>
+  <div class="body">${cards}<button class="quiet" data-act="newprog">+ New program</button></div>
+  ${ed?'<button class="cta" data-act="programs">Save</button>':''}</div>`},
+
+ptemplates(){
+  const levels=TPL.levels.filter(x=>TPL.programs.some(g=>g.level===x)), lv=levels.includes(V.level)?V.level:'All';
+  const rows=TPL.programs.filter(g=>lv==='All'||g.level===lv).map(g=>`<button class="row trow" data-act="gopen" data-n="${esc(g.name)}"><span class="nm"><span>${esc(g.name)}</span><span class="dim">${lv==='All'?esc(g.level)+' · ':''}${nWk(g.workouts.length)}</span></span><span class="chev">${I.right}</span></button>`).join('');
+  return `<div class="scr"><div class="top"><h1>New program</h1><button class="gh mr" data-act="programs" aria-label="Cancel">${I.x}</button></div>
+  <button class="blank" data-act="blankprog">${I.plus}Blank program</button>
+  <div class="fchips tl">${['All'].concat(levels).map(x=>`<button class="${x===lv?'on':''}" data-act="tlevel" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div class="body">${rows}</div></div>`},
+
+ptemplate(){
+  const g=V.g; if(!g){V={name:'ptemplates',level:V.level};return views.ptemplates()}
+  const rows=g.ws.map((w,i)=>`<button class="row" data-act="gwopen" data-i="${i}"><span class="n">${i+1}</span><span class="nm">${esc(w.name)}</span><span class="dim">${w.ex.length} exercise${w.ex.length===1?'':'s'}</span><span class="chev">${I.right}</span></button>`).join('');
+  return `<div class="scr"><div class="top"><button class="gh ml" data-act="gback" aria-label="Back">${I.left}</button></div>
+  <div class="ttl"><h1>${esc(g.name)}</h1><span class="dim">${esc(g.level)} · ${nWk(g.ws.length)}</span></div>
+  <div class="body">${rows}</div>
+  <button class="cta" data-act="gadd">Add program</button></div>`},
 
 templates(){
   const lv=TPL.levels.includes(V.level)?V.level:'All';
   const rows=TPL.workouts.filter(w=>lv==='All'||w.level===lv).map(w=>`<button class="row trow" data-act="topen" data-n="${esc(w.name)}"><span class="nm"><span>${esc(w.name)}</span><span class="dim">${lv==='All'?esc(w.level)+' · ':''}${w.ex.length} exercise${w.ex.length===1?'':'s'}</span></span><span class="chev">${I.right}</span></button>`).join('');
-  return `<div class="scr"><div class="top"><h1>New workout</h1><button class="gh mr" data-act="home" aria-label="Cancel">${I.x}</button></div>
+  return `<div class="scr"><div class="top"><div class="ttl"><h1>New workout</h1><span class="dim into">Adds to ${esc(prog().name)}</span></div><button class="gh mr" data-act="home" aria-label="Cancel">${I.x}</button></div>
   <button class="blank" data-act="blankplan">${I.plus}Blank workout</button>
   <div class="fchips tl">${['All'].concat(TPL.levels).map(x=>`<button class="${x===lv?'on':''}" data-act="tlevel" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div class="body">${rows}</div></div>`},
@@ -335,14 +409,14 @@ template(){
   return `<div class="scr"><div class="top"><button class="gh ml" data-act="tback" aria-label="Back">${I.left}</button></div>
   <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px"><h1>${esc(w.name)}</h1><span class="dim">${esc(w.level)} · ${w.ex.length} exercise${w.ex.length===1?'':'s'}</span></div>
   <div class="body">${rows}</div>
-  <button class="cta" data-act="tadd">Add workout</button></div>`},
+  ${V.ro?'':'<button class="cta" data-act="tadd">Add workout</button>'}</div>`},
 
 plan(){
   const p=plan(V.id); if(!p){V={name:'home'};return views.home()}
   const ed=!!V.edit;
   const rows=p.ex.map((e,i)=>`<div class="row${ed?' ed':''}" data-i="${i}"><span class="n">${i+1}</span><span class="nm">${esc(e.name)}</span>${ed?`<button class="rb" data-act="rm" data-i="${i}" aria-label="Remove ${esc(e.name)}">${I.x}</button><span class="rb" aria-hidden="true">${I.grip}</span>`:`<span class="dim">${typeOf(e)==='minutes'?e.sets[0].reps+' min':e.sets.length+(e.sets.length===1?' set':' sets')}</span>`}</div>`).join('');
-  return `<div class="scr"><div class="top"><button class="gh ml" data-act="${ed?'canceledit':'home'}" aria-label="Back">${I.left}</button>${ed?'':'<button class="quiet sub" data-act="edit">Edit</button>'}</div>
-  <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px">${ed?`<input class="name-in" id="pname" aria-label="Workout name" maxlength="24" value="${esc(p.name)}" autocomplete="off">`:`<h1>${esc(p.name)}</h1>`}<span class="dim">${ed?(p.ex.length>1?'Hold a row, then drag to reorder':'Add exercises below'):p.ex.length+' exercises'}</span></div>
+  return `<div class="scr"><div class="top"><button class="crumb" data-act="${ed?'canceledit':'home'}" aria-label="Back"><span class="ar">${I.left}</span><span class="pn">${esc((progOf(p)||prog()).name)}</span></button>${ed?'':'<button class="quiet sub" data-act="edit">Edit</button>'}</div>
+  <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px">${ed?`<input class="name-in" id="pname" aria-label="Workout name" maxlength="24" value="${esc(p.name)}" autocomplete="off">`:`<h1>${esc(p.name)}</h1>`}<span class="dim">${ed?(p.ex.length>1?'Hold a row, then drag to reorder':'Add exercises below'):p.ex.length+(p.ex.length===1?' exercise':' exercises')}</span></div>
   <div class="body" id="rows">${rows}<button class="quiet" data-act="addex" data-from="plan">+ Add exercise</button></div>
   ${ed?'<button class="cta" data-act="saveplan">Save</button>':(p.ex.length?'<button class="cta" data-act="startplan">Start</button>':'')}</div>`},
 
@@ -472,7 +546,7 @@ function finishActive(){
     S.history.push(h); if(S.history.length>300)S.history.shift();
     const p=plan(a.pid);
     if(p){p.last=a.startAt;a.ex.forEach(e=>{if(!e.sets.some(s=>s.done))return;const pe=p.ex.find(x=>x.name===e.name&&typeOf(x)===typeOf(e));if(pe)pe.sets=e.sets.map(s=>({kg:s.kg,reps:s.reps}))});
-      const i=S.plans.indexOf(p);S.next=S.plans[(i+1)%S.plans.length].id}
+      const g=progOf(p),i=g.plans.indexOf(p);g.next=g.plans[(i+1)%g.plans.length].id}
   }
   endRest(true); S.active=null; save();
   return h;
@@ -540,10 +614,11 @@ function addExercise(mode){
   else{const pl=plan(V.id);if(!pl)return go({name:'home'});pl.ex.push(...mk(false));save();go({name:'plan',id:pl.id,edit:V.wasEdit})}
   if(items.length>1)toast(items.length+' exercises added');
 }
+function keepProg(){const i=$('#gname');if(i){const n=i.value.trim().slice(0,24);if(n)prog().name=n}} // home in edit mode: the program's name field
 function keepName(){const p=plan(V.id), i=$('#pname');if(p&&i){const n=i.value.trim().slice(0,24);if(n)p.name=n}}
 
 const ACT={
-  home(){go({name:'home'})},
+  home(){save();go({name:'home'})},
   history(){go({name:'history'})},
   hist(el){go({name:'summary',i:+el.dataset.i})},
   delhist(){const i=V.i;ask({title:'Delete workout?',text:'This removes it from your history. It cannot be undone.',no:'Cancel',yes:'Delete',onYes:()=>{S.history.splice(i,1);save();go({name:'history'})}})},
@@ -555,10 +630,18 @@ const ACT={
   blankplan(){const p={id:S.seq++,name:'New workout',last:0,ex:[]};S.plans.push(p);save();go({name:'plan',id:p.id,edit:true,isNew:true})},
   tlevel(el){V.level=el.dataset.p;V.sy=0;render();const b=$('#app .body');if(b)b.scrollTop=0},
   topen(el){const w=tplFind(el.dataset.n);if(!w)return render();const b=$('#app .body');go({name:'template',w,level:V.level,sy:b?b.scrollTop:0})}, // keeps its own copy, so a list refresh cannot change what is being previewed
-  tback(){const sy=V.sy||0;go({name:'templates',level:V.level});const b=$('#app .body');if(b)b.scrollTop=sy},
-  tadd(){const w=V.w;if(!w)return;const types=tplTypes();
-    const p={id:S.seq++,name:w.name,last:0,level:w.level,ex:w.ex.map(e=>{const t=tplType(e,types);return {name:e.name,type:t,sets:Array.from({length:e.sets},()=>({kg:t==='weight'?20:0,reps:e.reps}))}})};
-    S.plans.push(p);save();go({name:'plan',id:p.id});toast('Workout added')},
+  tback(){if(V.back)return go(V.back);const sy=V.sy||0;go({name:'templates',level:V.level});const b=$('#app .body');if(b)b.scrollTop=sy},
+  tadd(){const w=V.w;if(!w||V.ro)return;const p=fromTpl(w,tplTypes());S.plans.push(p);save();go({name:'plan',id:p.id});toast('Added to '+prog().name)},
+  programs(){go({name:'programs'})},
+  pedit(){go({name:'programs',edit:true,ask:0})},
+  popen(el){const g=S.programs.find(x=>x.id===+el.dataset.id);if(g){S.program=g.id;save()}go({name:'home'})}, // opening a program makes it the active one
+  pyesdel(el){const g=S.programs.find(x=>x.id===+el.dataset.id);if(g&&g.id!==S.program&&S.programs.length>1){S.programs=S.programs.filter(x=>x!==g);save()}V.ask=0;render()},
+  newprog(){go({name:'ptemplates',level:'All'})},
+  blankprog(){addProgram('New program',[]);go({name:'home',edit:true,ask:0})},
+  gopen(el){const g=TPL.programs.find(x=>x.name===el.dataset.n);if(!g)return render();const b=$('#app .body');go({name:'ptemplate',g:{name:g.name,level:g.level,ws:g.workouts.map(tplFind).filter(Boolean)},level:V.level,sy:b?b.scrollTop:0})},
+  gback(){const sy=V.sy||0;go({name:'ptemplates',level:V.level});const b=$('#app .body');if(b)b.scrollTop=sy},
+  gwopen(el){const w=V.g&&V.g.ws[+el.dataset.i];if(w)go({name:'template',w,ro:true,level:V.level,back:V})},
+  gadd(){const g=V.g;if(!g)return;addProgram(g.name,g.ws);go({name:'home'});toast('Program added')},
   start(){const a=A();if(a){audio();if(restLeft()>0)runTick();return go({name:'log'})}startWorkout(plan(S.next)&&plan(S.next).ex.length?plan(S.next):S.plans.find(p=>p.ex.length))},
   startplan(){startWorkout(plan(V.id))},
   edit(){go({name:'plan',id:V.id,edit:true})},
@@ -612,6 +695,7 @@ document.addEventListener('click',ev=>{
   const el=ev.target.closest('[data-act]'); if(!el)return;
   if(Date.now()<noClickUntil){ev.preventDefault();return}
   const f=ACT[el.dataset.act]; if(!f)return;
+  keepProg();
   try{f(el)}catch(e){console.error(e);if(!A()&&(V.name==='log'||V.name==='list'))go({name:'home'})}
 });
 document.addEventListener('input',ev=>{if(ev.target.id==='exname'){V.typed=ev.target.value;refreshAdd()}});
@@ -631,7 +715,7 @@ function gStart(ev){
     if(press!==pr)return; press=null;
     if(!row.isConnected)return;
     const home=row.classList.contains('card');
-    if(!home)keepName();
+    if(!home)keepName();else keepProg();
     drag={row,home,sel:home?'.card':'.row',i:+row.dataset.i,y:pr.y,h:(row.offsetHeight||54)+(parseFloat(getComputedStyle(row).marginBottom)||0)};
     row.classList.add('held');
     try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}
@@ -643,7 +727,7 @@ function gMove(ev){
   if(press){if(Math.abs(p.x-press.x)>8||Math.abs(p.y-press.y)>8){clearTimeout(press.timer);press=null}else press.y=p.y;return}
   if(!drag)return;
   if(ev.cancelable)ev.preventDefault();
-  const pl=plan(V.id), list=drag.home?S.plans:(pl?pl.ex:null); if(!list)return;
+  const pl=plan(V.id), list=drag.home?(V.name==='programs'?S.programs:S.plans):(pl?pl.ex:null); if(!list)return;
   const off=Math.round((p.y-drag.y)/drag.h); if(!off)return;
   const to=clamp(drag.i+off,0,list.length-1); if(to===drag.i)return;
   const m=list.splice(drag.i,1)[0]; list.splice(to,0,m);
