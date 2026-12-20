@@ -149,10 +149,14 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .stats b{font:900 24px/1 Orbitron,sans-serif;font-variant-numeric:tabular-nums}
 .empty{padding:24px 0;text-align:center}
 /* overlays */
-#upd{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:24px}
-#upd .box{width:100%;max-width:360px;background:var(--t);padding:22px;display:flex;flex-direction:column;gap:14px}
-#upd b{font:900 18px Orbitron,sans-serif}
-#upd p{margin:0;font:500 14px/1.45 Inter,sans-serif;text-transform:none;color:#C7C7CC}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:24px}
+.modal .box{width:100%;max-width:360px;background:var(--t);padding:22px;display:flex;flex-direction:column;gap:14px}
+.modal b{font:900 18px/1.2 Orbitron,sans-serif;overflow-wrap:anywhere}
+.modal p{margin:0;font:500 14px/1.45 Inter,sans-serif;text-transform:none;color:#C7C7CC}
+.modal .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modal .cta,.modal .tonal{height:56px}
+.modal .btns .cta{font-size:14px;letter-spacing:1px}
+#upd{z-index:25}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;background:var(--w);color:var(--k);padding:10px 16px;font:700 12px Inter,sans-serif;letter-spacing:1.5px;white-space:nowrap}
 </style>
 </head>
@@ -160,7 +164,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.2.1'; // keep in step with sw.js
+const VERSION='1.2.2'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -345,7 +349,20 @@ function render(){
   const nb=app.querySelector('.body'); if(nb&&keep)nb.scrollTop=keep;
   if(V.name==='log')wake();else{unwake();showUpdate()}
 }
-function go(v){V=v;render()}
+function go(v){closeAsk();V=v;render()}
+/* One dialog for every question the app asks. ask({title,text,yes,no,onYes}); leave out "no" for a dialog that cannot be dismissed. */
+let dlg=null;
+function modalHTML(o){
+  const yes=`<button class="cta" data-act="${o.act||'dlgyes'}">${esc(o.yes)}</button>`;
+  return `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><b>${esc(o.title)}</b><p>${esc(o.text)}</p>${o.no?`<div class="btns"><button class="tonal" data-act="dlgno">${esc(o.no)}</button>${yes}</div>`:yes}</div>`;
+}
+function closeAsk(){dlg=null;const e=$('#dlg');if(e)e.remove()}
+function ask(o){
+  closeAsk(); dlg=o;
+  const el=document.createElement('div'); el.id='dlg'; el.className='modal'; el.innerHTML=modalHTML(o);
+  el.addEventListener('click',ev=>{if(ev.target===el&&o.no)closeAsk()}); // tapping outside means "no"
+  document.body.appendChild(el);
+}
 let toastT;
 function toast(msg){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=msg;clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2200)}
 
@@ -375,9 +392,13 @@ function runTick(){
 function shiftRest(by){const a=A();if(!a||!a.restEnd)return;const rem=restLeft();if(rem<=4)return;a.restEnd=Date.now()+clamp(rem+by,5,900)*1000;save();render()}
 
 /* ---------- actions ---------- */
-function startWorkout(p){
+function startWorkout(p,force){
   if(!p||!p.ex.length)return;
-  if(A()&&!confirm('A workout is in progress. Replace it with '+p.name+'?'))return;
+  const cur=A();
+  if(cur&&!force&&cur.ex.some(e=>e.sets.some(s=>s.done))){ // only ask when there is logged work to lose
+    ask({title:'Workout in progress',text:`${cur.name} is not finished. Starting ${p.name} discards the sets you logged in it.`,no:'Cancel',yes:'Start new',onYes:()=>startWorkout(p,true)});
+    return;
+  }
   endRest(true);
   S.active={pid:p.id,name:p.name,startAt:Date.now(),endAt:0,x:0,s:0,restEnd:0,full:false,ex:p.ex.map(e=>({name:e.name,type:typeOf(e),sets:e.sets.map(s=>({kg:s.kg,reps:s.reps,done:false}))}))};
   save();audio();go({name:'log'});
@@ -437,7 +458,9 @@ const ACT={
   home(){go({name:'home'})},
   history(){go({name:'history'})},
   hist(el){go({name:'summary',i:+el.dataset.i})},
-  delhist(){if(confirm('Delete this workout from history?')){S.history.splice(V.i,1);save();go({name:'history'})}},
+  delhist(){const i=V.i;ask({title:'Delete workout?',text:'This removes it from your history. It cannot be undone.',no:'Cancel',yes:'Delete',onYes:()=>{S.history.splice(i,1);save();go({name:'history'})}})},
+  dlgno(){closeAsk()},
+  dlgyes(){const f=dlg&&dlg.onYes;closeAsk();if(f)f()},
   open(el){const id=+el.dataset.id,a=A();go(a&&a.pid===id?{name:'list'}:{name:'plan',id})},
   newplan(){const p={id:S.seq++,name:'New workout',last:0,ex:[]};S.plans.push(p);save();go({name:'plan',id:p.id,edit:true,isNew:true})},
   start(){const a=A();if(a){audio();if(restLeft()>0)runTick();return go({name:'log'})}startWorkout(plan(S.next)&&plan(S.next).ex.length?plan(S.next):S.plans.find(p=>p.ex.length))},
@@ -561,8 +584,8 @@ function unwake(){try{if(lock){lock.release();lock=null}}catch(e){}}
 let waitingSW=null, reloading=false;
 function showUpdate(){
   if(!waitingSW||V.name==='log'||V.name==='splash'||$('#upd'))return;
-  const o=document.createElement('div');o.id='upd';
-  o.innerHTML='<div class="box"><b>New version available</b><p>Update LIFT to continue. Your workouts and history are kept.</p><button class="cta" data-act="update">Update now</button></div>';
+  const o=document.createElement('div');o.id='upd';o.className='modal';
+  o.innerHTML=modalHTML({title:'New version available',text:'Update LIFT to continue. Your workouts and history are kept.',yes:'Update now',act:'update'});
   document.body.appendChild(o);
 }
 function initSW(){
