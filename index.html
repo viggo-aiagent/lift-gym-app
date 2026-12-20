@@ -34,6 +34,8 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .tonal{flex:0 0 auto;width:100%;height:52px;background:var(--t);font:700 14px Inter,sans-serif;letter-spacing:1.5px}
 .quiet{flex:0 0 auto;height:44px;text-align:left;color:var(--g);font:700 13px Inter,sans-serif;letter-spacing:1.5px}
 .quiet.w{color:var(--w)}.quiet.c{text-align:center;width:100%}
+.quiet.sub{font-size:12px}
+.hbtns{display:flex;gap:20px}
 .wm{font:900 22px Orbitron,sans-serif;letter-spacing:6px}
 .splash .sver{font:500 11px Inter,sans-serif;letter-spacing:1.5px;color:#6B6B70;margin-top:-12px}
 .install{display:flex;align-items:center;gap:8px;background:var(--t);padding:10px 4px 10px 14px;margin-bottom:10px;box-shadow:inset 4px 0 0 var(--y)}
@@ -52,6 +54,12 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .card .col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px}
 .card .tag{font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--y)}
 .card .chev{color:var(--g)}
+.card .rb{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--g)}
+.card.ed{padding-right:4px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.card.held{background:var(--t2);box-shadow:inset 4px 0 0 var(--y)}
+.card.ask{box-shadow:inset 4px 0 0 var(--y)}
+.card.ask button{flex:0 0 auto;height:44px;padding:0 12px;font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--g)}
+.card.ask button.yes{padding:0 14px;background:var(--w);color:var(--k)}
 /* rows */
 .row,.jrow,.srow{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:6px 12px;text-align:left;font:700 15px Inter,sans-serif;letter-spacing:.5px}
 .row .n,.jrow .n,.srow .n{width:20px;flex:0 0 auto;font:700 12px Inter,sans-serif;letter-spacing:1.5px;color:var(--g);font-variant-numeric:tabular-nums}
@@ -133,7 +141,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.0.2'; // keep in step with sw.js
+const VERSION='1.1.0'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -173,29 +181,33 @@ const views={
 splash(){return `<button class="scr splash" data-act="home" aria-label="Open LIFT"><span class="grow"></span>${LOGO}<span class="fg">Fitness Gym</span><span class="grow"></span><span class="el">Elevate.</span><span class="sver">v${VERSION}</span></button>`},
 
 home(){
-  const a=A();
-  const cards=S.plans.map(p=>{
+  const a=A(), ed=!!V.edit;
+  const cards=S.plans.map((p,i)=>{
+    const info=`<span class="col"><span class="nm">${ed&&V.ask===p.id?'Delete '+esc(p.name)+'?':esc(p.name)}</span><span class="dim">${ed&&V.ask===p.id?'History is kept':(p.last?'Last · '+when(p.last):p.ex.length+' exercises')}</span></span>`;
+    if(ed&&V.ask===p.id)return `<div class="card ask" data-i="${i}">${info}<button data-act="nodel">Cancel</button><button class="yes" data-act="yesdel" data-id="${p.id}">Delete</button></div>`;
+    if(ed)return `<div class="card ed" data-i="${i}">${info}<button class="rb" data-act="askdel" data-id="${p.id}" aria-label="Delete ${esc(p.name)}">${I.x}</button><span class="rb" aria-hidden="true">${I.grip}</span></div>`;
     const act=a&&a.pid===p.id, tag=act?'Active':(!a&&S.next===p.id?'Next':'');
-    return `<button class="card" data-act="open" data-id="${p.id}"><span class="col"><span class="nm">${esc(p.name)}</span><span class="dim">${p.last?'Last · '+when(p.last):p.ex.length+' exercises'}</span></span>${tag?`<span class="tag">${tag}</span>`:''}<span class="chev">${I.right}</span></button>`}).join('');
-  const can=a||S.plans.some(p=>p.ex.length);
+    return `<button class="card" data-act="open" data-id="${p.id}">${info}${tag?`<span class="tag">${tag}</span>`:''}<span class="chev">${I.right}</span></button>`}).join('');
+  const can=ed||a||S.plans.some(p=>p.ex.length);
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
   let inst='';
-  if(!standalone&&!S.dismissed){
+  if(!ed&&!standalone&&!S.dismissed){
     if(installEvt)inst=`<div class="install"><span class="tx">Install LIFT on your home screen. Works offline.</span><button class="go" data-act="install">Install</button><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
     else if(ios)inst=`<div class="install"><span class="tx">To install: tap Share, then “Add to Home Screen”.</span><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
   }
-  return `<div class="scr"><div class="top"><span class="wm">LIFT</span><button class="quiet w" data-act="history">History</button></div>
+  return `<div class="scr"><div class="top"><span class="wm">LIFT</span>${ed?'':'<div class="hbtns"><button class="quiet sub" data-act="homeedit">Edit</button><button class="quiet sub" data-act="history">History</button></div>'}</div>
+  ${ed?`<span class="dim" style="flex:0 0 auto">${S.plans.length>1?'Hold a workout, then drag to reorder':'Tap ✕ to delete a workout'}</span>`:''}
   <div class="body">${inst}${cards}<button class="quiet" data-act="newplan">+ New workout</button></div>
-  ${can?`<button class="cta" data-act="start">${a?'Resume':'Start'}</button>`:''}</div>`},
+  ${can?`<button class="cta" data-act="${ed?'home':'start'}">${ed?'Save':a?'Resume':'Start'}</button>`:''}</div>`},
 
 plan(){
   const p=plan(V.id); if(!p){V={name:'home'};return views.home()}
   const ed=!!V.edit;
   const rows=p.ex.map((e,i)=>`<div class="row${ed?' ed':''}" data-i="${i}"><span class="n">${i+1}</span><span class="nm">${esc(e.name)}</span>${ed?`<button class="rb" data-act="rm" data-i="${i}" aria-label="Remove ${esc(e.name)}">${I.x}</button><span class="rb" aria-hidden="true">${I.grip}</span>`:`<span class="dim">${e.timed?e.sets[0].reps+' min':e.sets.length+' sets'}</span>`}</div>`).join('');
-  return `<div class="scr"><div class="top"><button class="gh ml" data-act="${ed?'canceledit':'home'}" aria-label="Back">${I.left}</button>${ed?'':'<button class="quiet w" data-act="edit">Edit</button>'}</div>
+  return `<div class="scr"><div class="top"><button class="gh ml" data-act="${ed?'canceledit':'home'}" aria-label="Back">${I.left}</button>${ed?'':'<button class="quiet sub" data-act="edit">Edit</button>'}</div>
   <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px">${ed?`<input class="name-in" id="pname" aria-label="Workout name" maxlength="24" value="${esc(p.name)}" autocomplete="off">`:`<h1>${esc(p.name)}</h1>`}<span class="dim">${ed?(p.ex.length>1?'Hold a row, then drag to reorder':'Add exercises below'):p.ex.length+' exercises'}</span></div>
-  <div class="body" id="rows">${rows}<button class="quiet" data-act="addex" data-from="plan">+ Add exercise</button>${ed?'<button class="quiet" data-act="delplan">Delete workout</button>':''}</div>
+  <div class="body" id="rows">${rows}<button class="quiet" data-act="addex" data-from="plan">+ Add exercise</button></div>
   ${ed?'<button class="cta" data-act="saveplan">Save</button>':(p.ex.length?'<button class="cta" data-act="startplan">Start</button>':'')}</div>`},
 
 log(){
@@ -337,7 +349,10 @@ const ACT={
   edit(){go({name:'plan',id:V.id,edit:true})},
   canceledit(){keepName();save();go({name:'plan',id:V.id})},
   saveplan(){keepName();save();go({name:'plan',id:V.id})},
-  delplan(){const p=plan(V.id);if(!p||!confirm('Delete '+p.name+'? Past workouts stay in history.'))return;S.plans=S.plans.filter(x=>x!==p);if(S.next===p.id)S.next=S.plans[0]?S.plans[0].id:0;save();go({name:'home'})},
+  homeedit(){go({name:'home',edit:true,ask:0})},
+  askdel(el){V.ask=+el.dataset.id;render()},
+  nodel(){V.ask=0;render()},
+  yesdel(el){const p=plan(+el.dataset.id);if(p){S.plans=S.plans.filter(x=>x!==p);if(S.next===p.id)S.next=S.plans[0]?S.plans[0].id:0;save()}V.ask=0;render()},
   rm(el){const p=plan(V.id);if(!p)return;keepName();p.ex.splice(+el.dataset.i,1);save();render()},
   addex(el){const from=el.dataset.from;if(from==='plan')keepName(),save();go({name:'add',from,id:V.id,wasEdit:!!V.edit,timed:false,typed:'',pick:''})},
   canceladd(){go(V.from==='log'?{name:'log'}:{name:'plan',id:V.id,edit:V.wasEdit})},
@@ -396,14 +411,15 @@ function gStart(ev){
   if(ev.type==='mousedown'&&ev.button!==0)return;
   const p=pt(ev);
   sw=(V.name==='log'&&ev.type==='touchstart')?p:null;
-  const row=ev.target.closest&&ev.target.closest('.row.ed');
+  const row=ev.target.closest&&ev.target.closest('.row.ed,.card.ed');
   if(!row||ev.target.closest('button')||ev.target.closest('input')||drag||press)return;
   const pr={row,x:p.x,y:p.y};
   pr.timer=setTimeout(()=>{
     if(press!==pr)return; press=null;
     if(!row.isConnected)return;
-    keepName();
-    drag={row,i:+row.dataset.i,y:pr.y,h:row.offsetHeight||45};
+    const home=row.classList.contains('card');
+    if(!home)keepName();
+    drag={row,home,sel:home?'.card':'.row',i:+row.dataset.i,y:pr.y,h:(row.offsetHeight||54)+(parseFloat(getComputedStyle(row).marginBottom)||0)};
     row.classList.add('held');
     try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}
   },HOLD_MS);
@@ -414,13 +430,13 @@ function gMove(ev){
   if(press){if(Math.abs(p.x-press.x)>8||Math.abs(p.y-press.y)>8){clearTimeout(press.timer);press=null}else press.y=p.y;return}
   if(!drag)return;
   if(ev.cancelable)ev.preventDefault();
-  const pl=plan(V.id); if(!pl)return;
+  const pl=plan(V.id), list=drag.home?S.plans:(pl?pl.ex:null); if(!list)return;
   const off=Math.round((p.y-drag.y)/drag.h); if(!off)return;
-  const to=clamp(drag.i+off,0,pl.ex.length-1); if(to===drag.i)return;
-  const m=pl.ex.splice(drag.i,1)[0]; pl.ex.splice(to,0,m);
-  const box=drag.row.parentNode, rows=[...box.querySelectorAll('.row')], ref=rows[to];
+  const to=clamp(drag.i+off,0,list.length-1); if(to===drag.i)return;
+  const m=list.splice(drag.i,1)[0]; list.splice(to,0,m);
+  const box=drag.row.parentNode, rows=[...box.querySelectorAll(drag.sel)], ref=rows[to]; if(!ref)return;
   if(to>drag.i)box.insertBefore(drag.row,ref.nextSibling);else box.insertBefore(drag.row,ref);
-  [...box.querySelectorAll('.row')].forEach((r,i)=>{r.dataset.i=i;r.querySelector('.n').textContent=i+1;const b=r.querySelector('[data-act="rm"]');if(b)b.dataset.i=i});
+  [...box.querySelectorAll(drag.sel)].forEach((r,i)=>{r.dataset.i=i;const n=r.querySelector('.n');if(n)n.textContent=i+1;const b=r.querySelector('[data-act="rm"]');if(b)b.dataset.i=i});
   drag.y+=(to-drag.i)*drag.h; drag.i=to;
 }
 function gEnd(ev){
