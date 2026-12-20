@@ -1,0 +1,151 @@
+{
+  "rev": 1,
+  "levels": ["Beginner", "Intermediate", "Advanced"],
+  "workouts": [
+    {"name": "Full Body Machines", "level": "Beginner", "where": "Gym", "exercises": [
+      {"name": "Leg Press", "sets": 3, "reps": 12},
+      {"name": "Chest Press", "sets": 3, "reps": 12},
+      {"name": "Lat Pulldown", "sets": 3, "reps": 12},
+      {"name": "Shoulder Press", "sets": 3, "reps": 12},
+      {"name": "Seated Row", "sets": 3, "reps": 12},
+      {"name": "Seated Leg Curl", "sets": 3, "reps": 12},
+      {"name": "Plank", "sets": 3, "reps": 30}
+    ]},
+    {"name": "5×5 Strength A", "level": "Beginner", "where": "Gym", "exercises": [
+      {"name": "Barbell Squat", "sets": 5, "reps": 5},
+      {"name": "Barbell Bench Press", "sets": 5, "reps": 5},
+      {"name": "Barbell Row", "sets": 5, "reps": 5}
+    ]},
+    {"name": "5×5 Strength B", "level": "Beginner", "where": "Gym", "exercises": [
+      {"name": "Barbell Squat", "sets": 5, "reps": 5},
+      {"name": "Overhead Press", "sets": 5, "reps": 5},
+      {"name": "Deadlift", "sets": 1, "reps": 5}
+    ]},
+    {"name": "Bodyweight Basics", "level": "Beginner", "where": "Home", "exercises": [
+      {"name": "Bodyweight Squat", "sets": 3, "reps": 12},
+      {"name": "Incline Push-up", "sets": 3, "reps": 10},
+      {"name": "Glute Bridge", "sets": 3, "reps": 15},
+      {"name": "Superman", "sets": 3, "reps": 12},
+      {"name": "Reverse Lunge", "sets": 3, "reps": 10},
+      {"name": "Plank", "sets": 3, "reps": 30}
+    ]},
+    {"name": "Upper", "level": "Intermediate", "where": "Gym", "exercises": [
+      {"name": "Barbell Bench Press", "sets": 4, "reps": 8},
+      {"name": "Barbell Row", "sets": 4, "reps": 8},
+      {"name": "Dumbbell Shoulder Press", "sets": 3, "reps": 10},
+      {"name": "Lat Pulldown", "sets": 3, "reps": 10},
+      {"name": "Dumbbell Curl", "sets": 3, "reps": 12},
+      {"name": "Triceps Pushdown", "sets": 3, "reps": 12}
+    ]},
+    {"name": "Lower", "level": "Intermediate", "where": "Gym", "exercises": [
+      {"name": "Barbell Squat", "sets": 4, "reps": 8},
+      {"name": "Romanian Deadlift", "sets": 3, "reps": 10},
+      {"name": "Leg Press", "sets": 3, "reps": 12},
+      {"name": "Seated Leg Curl", "sets": 3, "reps": 12},
+      {"name": "Calf Raise", "sets": 4, "reps": 12},
+      {"name": "Hanging Leg Raise", "sets": 3, "reps": 12}
+    ]},
+    {"name": "Push", "level": "Intermediate", "where": "Gym", "exercises": [
+      {"name": "Barbell Bench Press", "sets": 4, "reps": 8},
+      {"name": "Incline Dumbbell Press", "sets": 3, "reps": 10},
+      {"name": "Overhead Press", "sets": 3, "reps": 8},
+      {"name": "Dumbbell Lateral Raise", "sets": 3, "reps": 15},
+      {"name": "Triceps Pushdown", "sets": 3, "reps": 12},
+      {"name": "Overhead Triceps Extension", "sets": 3, "reps": 12}
+    ]},
+    {"name": "Pull", "level": "Intermediate", "where": "Gym", "exercises": [
+      {"name": "Deadlift", "sets": 3, "reps": 5},
+      {"name": "Lat Pulldown", "sets": 3, "reps": 10},
+      {"name": "Barbell Row", "sets": 3, "reps": 8},
+      {"name": "Face Pull", "sets": 3, "reps": 15},
+      {"name": "Barbell Curl", "sets": 3, "reps": 10},
+      {"name": "Hammer Curl", "sets": 3, "reps": 12}
+    ]},
+    {"name": "Legs", "level": "Intermediate", "where": "Gym", "exercises": [
+      {"name": "Barbell Squat", "sets": 4, "reps": 8},
+      {"name": "Romanian Deadlift", "sets": 3, "reps": 10},
+      {"name": "Leg Press", "sets": 3, "reps": 12},
+      {"name": "Leg Extension", "sets": 3, "reps": 12},
+      {"name": "Seated Leg Curl", "sets": 3, "reps": 12},
+      {"name": "Calf Raise", "sets": 4, "reps": 12}
+    ]},
+    {"name": "Bodyweight Strength", "level": "Intermediate", "where": "Home", "exercises": [
+      {"name": "Push-up", "sets": 4, "reps": 12},
+      {"name": "Pull-up", "sets": 4, "reps": 6},
+      {"name": "Pike Push-up", "sets": 3, "reps": 8},
+      {"name": "Jump Squat", "sets": 3, "reps": 12},
+      {"name": "Single-Leg Glute Bridge", "sets": 3, "reps": 12},
+      {"name": "Hanging Leg Raise", "sets": 3, "reps": 10},
+      {"name": "Side Plank", "sets": 3, "reps": 30}
+    ]},
+    {"name": "Chest", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Barbell Bench Press", "sets": 4, "reps": 8},
+      {"name": "Incline Dumbbell Press", "sets": 4, "reps": 10},
+      {"name": "Chest Press", "sets": 3, "reps": 12},
+      {"name": "Cable Crossover", "sets": 3, "reps": 15},
+      {"name": "Dip", "sets": 3, "reps": 10}
+    ]},
+    {"name": "Back", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Deadlift", "sets": 4, "reps": 5},
+      {"name": "Pull-up", "sets": 4, "reps": 8},
+      {"name": "Barbell Row", "sets": 4, "reps": 8},
+      {"name": "Seated Row", "sets": 3, "reps": 12},
+      {"name": "Straight-Arm Pulldown", "sets": 3, "reps": 15}
+    ]},
+    {"name": "Shoulders", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Overhead Press", "sets": 4, "reps": 8},
+      {"name": "Dumbbell Lateral Raise", "sets": 4, "reps": 15},
+      {"name": "Rear Delt Fly", "sets": 3, "reps": 15},
+      {"name": "Face Pull", "sets": 3, "reps": 15},
+      {"name": "Dumbbell Shrug", "sets": 3, "reps": 12}
+    ]},
+    {"name": "Legs High Volume", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Barbell Squat", "sets": 5, "reps": 6},
+      {"name": "Leg Press", "sets": 4, "reps": 10},
+      {"name": "Romanian Deadlift", "sets": 4, "reps": 8},
+      {"name": "Leg Extension", "sets": 3, "reps": 15},
+      {"name": "Lying Leg Curl", "sets": 3, "reps": 12},
+      {"name": "Calf Raise", "sets": 4, "reps": 15}
+    ]},
+    {"name": "Arms", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Barbell Curl", "sets": 4, "reps": 10},
+      {"name": "Skull Crusher", "sets": 4, "reps": 10},
+      {"name": "Preacher Curl", "sets": 3, "reps": 12},
+      {"name": "Triceps Pushdown", "sets": 3, "reps": 12},
+      {"name": "Hammer Curl", "sets": 3, "reps": 12},
+      {"name": "Overhead Triceps Extension", "sets": 3, "reps": 12}
+    ]},
+    {"name": "Upper Power", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Barbell Bench Press", "sets": 4, "reps": 5},
+      {"name": "Barbell Row", "sets": 4, "reps": 5},
+      {"name": "Overhead Press", "sets": 3, "reps": 6},
+      {"name": "Pull-up", "sets": 3, "reps": 8},
+      {"name": "Barbell Curl", "sets": 3, "reps": 8},
+      {"name": "Skull Crusher", "sets": 3, "reps": 8}
+    ]},
+    {"name": "Lower Power", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Barbell Squat", "sets": 4, "reps": 5},
+      {"name": "Deadlift", "sets": 3, "reps": 5},
+      {"name": "Leg Press", "sets": 4, "reps": 10},
+      {"name": "Seated Leg Curl", "sets": 3, "reps": 8},
+      {"name": "Calf Raise", "sets": 4, "reps": 8}
+    ]},
+    {"name": "Upper Size", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Incline Dumbbell Press", "sets": 4, "reps": 10},
+      {"name": "Pec Fly", "sets": 3, "reps": 12},
+      {"name": "Seated Row", "sets": 4, "reps": 10},
+      {"name": "Lat Pulldown", "sets": 3, "reps": 12},
+      {"name": "Dumbbell Lateral Raise", "sets": 3, "reps": 15},
+      {"name": "Cable Curl", "sets": 3, "reps": 12},
+      {"name": "Triceps Pushdown", "sets": 3, "reps": 12}
+    ]},
+    {"name": "Lower Size", "level": "Advanced", "where": "Gym", "exercises": [
+      {"name": "Front Squat", "sets": 4, "reps": 10},
+      {"name": "Dumbbell Lunge", "sets": 3, "reps": 10},
+      {"name": "Leg Extension", "sets": 3, "reps": 12},
+      {"name": "Lying Leg Curl", "sets": 3, "reps": 12},
+      {"name": "Seated Calf Raise", "sets": 4, "reps": 12},
+      {"name": "Cable Crunch", "sets": 3, "reps": 15}
+    ]}
+  ]
+}

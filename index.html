@@ -74,6 +74,12 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .field{flex:0 0 auto}
 .addres{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:12px}
 .addcta{flex:0 0 auto;display:flex;flex-direction:column;gap:12px}
+.blank{flex:0 0 auto;display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 14px;text-align:left;background:var(--t);color:var(--y);font:700 14px Inter,sans-serif;letter-spacing:1.5px}
+.fchips.tl{padding-top:6px}
+.trow{flex:0 0 auto;min-height:60px}
+.trow .nm{display:flex;flex-direction:column;gap:5px}
+.trow .nm .dim{font-size:11px}
+.trow .chev{flex:0 0 auto;display:flex;color:var(--g)}
 .cta.off{background:var(--t2);color:var(--g)}
 .fchips{flex:0 0 auto;display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:0 20px}
 .fchips button{flex:0 0 auto;height:40px;padding:0 14px;background:var(--t);font:700 12px Inter,sans-serif;letter-spacing:1.5px}
@@ -169,7 +175,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.2.3'; // keep in step with sw.js
+const VERSION='1.3.0'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -238,6 +244,47 @@ async function syncLib(){
     if(V.name==='add')refreshAdd();
   }catch(e){}
 }
+/* ---------- workout templates: same idea as the exercise list — a built-in copy, replaced by templates.json from the server ---------- */
+const TPLKEY='lift-gym-tpl';
+function cleanTpl(d){
+  if(!d||!Array.isArray(d.workouts))return null;
+  const ws=[],seen=new Set(),int=(v,max)=>Number.isInteger(v)&&v>=1&&v<=max;
+  d.workouts.slice(0,200).forEach(w=>{
+    if(!w||typeof w.name!=='string'||typeof w.level!=='string'||!Array.isArray(w.exercises||w.ex))return; // "ex" is the app's own saved copy
+    const name=w.name.trim().slice(0,24),level=w.level.trim().slice(0,20),k=name.toLowerCase(),ex=[];
+    if(!name||!level||level==='All'||seen.has(k))return;
+    (w.exercises||w.ex).slice(0,30).forEach(e=>{
+      if(!e||typeof e.name!=='string'||!e.name.trim()||!int(e.sets,10)||!int(e.reps,999))return;
+      if(e.type&&!TYPES[e.type])return; // a way of logging this version does not know
+      ex.push({name:e.name.trim().slice(0,40),sets:e.sets,reps:e.reps,type:e.type||''});
+    });
+    if(!ex.length)return; seen.add(k); ws.push({name,level,ex});
+  });
+  if(!ws.length)return null;
+  let levels=Array.isArray(d.levels)?d.levels.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,20)):[];
+  ws.forEach(w=>{if(!levels.includes(w.level))levels.push(w.level)});
+  levels=[...new Set(levels)].filter(x=>x!=='All'&&ws.some(w=>w.level===x)).slice(0,6);
+  return {rev:+d.rev||0,levels,workouts:ws};
+}
+function baseTpl(){
+  return cleanTpl({rev:0,levels:['Beginner','Intermediate','Advanced'],workouts:'Full Body Machines|Beginner|Gym|Leg Press:3x12,Chest Press:3x12,Lat Pulldown:3x12,Shoulder Press:3x12,Seated Row:3x12,Seated Leg Curl:3x12,Plank:3x30##5×5 Strength A|Beginner|Gym|Barbell Squat:5x5,Barbell Bench Press:5x5,Barbell Row:5x5##5×5 Strength B|Beginner|Gym|Barbell Squat:5x5,Overhead Press:5x5,Deadlift:1x5##Bodyweight Basics|Beginner|Home|Bodyweight Squat:3x12,Incline Push-up:3x10,Glute Bridge:3x15,Superman:3x12,Reverse Lunge:3x10,Plank:3x30##Upper|Intermediate|Gym|Barbell Bench Press:4x8,Barbell Row:4x8,Dumbbell Shoulder Press:3x10,Lat Pulldown:3x10,Dumbbell Curl:3x12,Triceps Pushdown:3x12##Lower|Intermediate|Gym|Barbell Squat:4x8,Romanian Deadlift:3x10,Leg Press:3x12,Seated Leg Curl:3x12,Calf Raise:4x12,Hanging Leg Raise:3x12##Push|Intermediate|Gym|Barbell Bench Press:4x8,Incline Dumbbell Press:3x10,Overhead Press:3x8,Dumbbell Lateral Raise:3x15,Triceps Pushdown:3x12,Overhead Triceps Extension:3x12##Pull|Intermediate|Gym|Deadlift:3x5,Lat Pulldown:3x10,Barbell Row:3x8,Face Pull:3x15,Barbell Curl:3x10,Hammer Curl:3x12##Legs|Intermediate|Gym|Barbell Squat:4x8,Romanian Deadlift:3x10,Leg Press:3x12,Leg Extension:3x12,Seated Leg Curl:3x12,Calf Raise:4x12##Bodyweight Strength|Intermediate|Home|Push-up:4x12,Pull-up:4x6,Pike Push-up:3x8,Jump Squat:3x12,Single-Leg Glute Bridge:3x12,Hanging Leg Raise:3x10,Side Plank:3x30##Chest|Advanced|Gym|Barbell Bench Press:4x8,Incline Dumbbell Press:4x10,Chest Press:3x12,Cable Crossover:3x15,Dip:3x10##Back|Advanced|Gym|Deadlift:4x5,Pull-up:4x8,Barbell Row:4x8,Seated Row:3x12,Straight-Arm Pulldown:3x15##Shoulders|Advanced|Gym|Overhead Press:4x8,Dumbbell Lateral Raise:4x15,Rear Delt Fly:3x15,Face Pull:3x15,Dumbbell Shrug:3x12##Legs High Volume|Advanced|Gym|Barbell Squat:5x6,Leg Press:4x10,Romanian Deadlift:4x8,Leg Extension:3x15,Lying Leg Curl:3x12,Calf Raise:4x15##Arms|Advanced|Gym|Barbell Curl:4x10,Skull Crusher:4x10,Preacher Curl:3x12,Triceps Pushdown:3x12,Hammer Curl:3x12,Overhead Triceps Extension:3x12##Upper Power|Advanced|Gym|Barbell Bench Press:4x5,Barbell Row:4x5,Overhead Press:3x6,Pull-up:3x8,Barbell Curl:3x8,Skull Crusher:3x8##Lower Power|Advanced|Gym|Barbell Squat:4x5,Deadlift:3x5,Leg Press:4x10,Seated Leg Curl:3x8,Calf Raise:4x8##Upper Size|Advanced|Gym|Incline Dumbbell Press:4x10,Pec Fly:3x12,Seated Row:4x10,Lat Pulldown:3x12,Dumbbell Lateral Raise:3x15,Cable Curl:3x12,Triceps Pushdown:3x12##Lower Size|Advanced|Gym|Front Squat:4x10,Dumbbell Lunge:3x10,Leg Extension:3x12,Lying Leg Curl:3x12,Seated Calf Raise:4x12,Cable Crunch:3x15'.split('##').map(g=>{const f=g.split('|');
+    return {name:f[0],level:f[1],exercises:f[3].split(',').map(x=>{const [n,sr]=x.split(':'),[s,r]=sr.split('x').map(Number);return {name:n,sets:s,reps:r}})}})});
+}
+let TPL=(()=>{try{return cleanTpl(JSON.parse(localStorage.getItem(TPLKEY)))}catch(e){return null}})()||baseTpl();
+async function syncTpl(){
+  try{
+    if(navigator.onLine===false||Date.now()-(+localStorage.getItem(TPLKEY+'-ts')||0)<LIB_EVERY)return;
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),6000);
+    const r=await fetch('templates.json',{cache:'no-cache',signal:ctl.signal}); clearTimeout(t);
+    if(!r.ok)return;
+    const tpl=cleanTpl(await r.json()); if(!tpl)return; // a broken file is ignored; the last good list stays
+    TPL=tpl; localStorage.setItem(TPLKEY,JSON.stringify(tpl)); localStorage.setItem(TPLKEY+'-ts',String(Date.now()));
+    if(V.name==='templates')render(); // the preview is left alone so it cannot change under the user's finger
+  }catch(e){}
+}
+const tplFind=name=>TPL.workouts.find(w=>w.name===name);
+function tplType(e,types){return e.type||types[e.name.toLowerCase()]||'weight'}
+function tplTypes(){const m={};library().forEach(e=>{m[e.name.toLowerCase()]=e.type});return m}
 function library(){
   const seen=new Set(),out=[];
   const add=(e,mine)=>{const k=e.name.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({name:e.name,part:e.part||'Other',type:typeOf(e),mine})};
@@ -272,6 +319,23 @@ home(){
   ${ed?`<span class="dim" style="flex:0 0 auto">${S.plans.length>1?'Hold a workout, then drag to reorder':'Tap ✕ to delete a workout'}</span>`:''}
   <div class="body">${inst}${cards}<button class="quiet" data-act="newplan">+ New workout</button></div>
   ${can?`<button class="cta" data-act="${ed?'home':'start'}">${ed?'Save':a?'Resume':'Start'}</button>`:''}</div>`},
+
+templates(){
+  const lv=TPL.levels.includes(V.level)?V.level:'All';
+  const rows=TPL.workouts.filter(w=>lv==='All'||w.level===lv).map(w=>`<button class="row trow" data-act="topen" data-n="${esc(w.name)}"><span class="nm"><span>${esc(w.name)}</span><span class="dim">${lv==='All'?esc(w.level)+' · ':''}${w.ex.length} exercise${w.ex.length===1?'':'s'}</span></span><span class="chev">${I.right}</span></button>`).join('');
+  return `<div class="scr"><div class="top"><h1>New workout</h1><button class="gh mr" data-act="home" aria-label="Cancel">${I.x}</button></div>
+  <button class="blank" data-act="blankplan">${I.plus}Blank workout</button>
+  <div class="fchips tl">${['All'].concat(TPL.levels).map(x=>`<button class="${x===lv?'on':''}" data-act="tlevel" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div class="body">${rows}</div></div>`},
+
+template(){
+  const w=V.w; if(!w){V={name:'templates',level:V.level};return views.templates()}
+  const types=tplTypes();
+  const rows=w.ex.map((e,i)=>{const t=tplType(e,types);return `<div class="row"><span class="n">${i+1}</span><span class="nm">${esc(e.name)}</span><span class="dim">${e.sets} × ${e.reps}${t==='seconds'?' s':t==='minutes'?' min':''}</span></div>`}).join('');
+  return `<div class="scr"><div class="top"><button class="gh ml" data-act="tback" aria-label="Back">${I.left}</button></div>
+  <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px"><h1>${esc(w.name)}</h1><span class="dim">${esc(w.level)} · ${w.ex.length} exercise${w.ex.length===1?'':'s'}</span></div>
+  <div class="body">${rows}</div>
+  <button class="cta" data-act="tadd">Add workout</button></div>`},
 
 plan(){
   const p=plan(V.id); if(!p){V={name:'home'};return views.home()}
@@ -487,7 +551,14 @@ const ACT={
   dlgyes(){const f=dlg&&dlg.onYes,on=!!(dlg&&dlg.check&&dlg.check.on);closeAsk();if(f)f(on)},
   dlgcheck(){if(!dlg||!dlg.check)return;dlg.check.on=!dlg.check.on;const e=$('#dlg');if(e)e.innerHTML=modalHTML(dlg)},
   open(el){const id=+el.dataset.id,a=A();go(a&&a.pid===id?{name:'list'}:{name:'plan',id})},
-  newplan(){const p={id:S.seq++,name:'New workout',last:0,ex:[]};S.plans.push(p);save();go({name:'plan',id:p.id,edit:true,isNew:true})},
+  newplan(){go({name:'templates',level:'All'})},
+  blankplan(){const p={id:S.seq++,name:'New workout',last:0,ex:[]};S.plans.push(p);save();go({name:'plan',id:p.id,edit:true,isNew:true})},
+  tlevel(el){V.level=el.dataset.p;V.sy=0;render();const b=$('#app .body');if(b)b.scrollTop=0},
+  topen(el){const w=tplFind(el.dataset.n);if(!w)return render();const b=$('#app .body');go({name:'template',w,level:V.level,sy:b?b.scrollTop:0})}, // keeps its own copy, so a list refresh cannot change what is being previewed
+  tback(){const sy=V.sy||0;go({name:'templates',level:V.level});const b=$('#app .body');if(b)b.scrollTop=sy},
+  tadd(){const w=V.w;if(!w)return;const types=tplTypes();
+    const p={id:S.seq++,name:w.name,last:0,level:w.level,ex:w.ex.map(e=>{const t=tplType(e,types);return {name:e.name,type:t,sets:Array.from({length:e.sets},()=>({kg:t==='weight'?20:0,reps:e.reps}))}})};
+    S.plans.push(p);save();go({name:'plan',id:p.id});toast('Workout added')},
   start(){const a=A();if(a){audio();if(restLeft()>0)runTick();return go({name:'log'})}startWorkout(plan(S.next)&&plan(S.next).ex.length?plan(S.next):S.plans.find(p=>p.ex.length))},
   startplan(){startWorkout(plan(V.id))},
   edit(){go({name:'plan',id:V.id,edit:true})},
@@ -624,7 +695,7 @@ window.addEventListener('appinstalled',()=>{installEvt=null;S.dismissed=true;sav
 /* ---------- boot ---------- */
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible')return;
-  syncLib();
+  syncLib();syncTpl();
   if(V.name==='log'){wake();render()}
   const a=A(); if(a&&a.restEnd){if(restLeft()>0){if(!tickT)runTick()}else endRest(V.name!=='log')}
 });
@@ -634,7 +705,7 @@ document.addEventListener('visibilitychange',()=>{
   render();
   setTimeout(()=>{if(V.name==='splash')go({name:'home'})},1400);
   initSW();
-  syncLib();
+  syncLib();syncTpl();
   try{if(sessionStorage.getItem('lift-updated')){sessionStorage.removeItem('lift-updated');setTimeout(()=>toast('Updated to v'+VERSION),1500)}}catch(e){}
 })();
 </script>

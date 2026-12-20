@@ -20,3 +20,15 @@ Each entry is `{"name": "Leg Press", "part": "Legs", "type": "weight"}`.
 - `type` — how it is logged: `weight` (kg × reps), `reps` (reps only), `seconds` (holds), `minutes` (cardio).
 
 The app ignores a file it cannot read and keeps the last good list, and it skips entries with a `type` it does not know. Removing or renaming an entry never changes saved workouts or history.
+
+## Changing the workout templates (no app update needed)
+
+Edit `templates.json` and push to `main`. Do **not** bump `VERSION` — it reaches phones the same way as the exercise list.
+
+Each workout is `{"name": "Push", "level": "Intermediate", "exercises": [{"name": "Barbell Bench Press", "sets": 4, "reps": 8}]}`.
+
+- `level` — the chip it appears under. The chip order comes from the `levels` list at the top.
+- `reps` — reps, or seconds / minutes when the exercise is logged that way. The app looks the exercise up in the exercise list to know which; add `"type"` only for an exercise that is not in that list.
+- Names must be unique and at most 24 characters. `where` is informational and not shown yet.
+
+A file the app cannot read is ignored and the last good list stays. Workouts already added to a phone are copies, so editing or removing a template never changes them.
