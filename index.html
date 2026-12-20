@@ -156,6 +156,11 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .modal .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .modal .cta,.modal .tonal{height:56px}
 .modal .btns .cta{font-size:14px;letter-spacing:1px}
+.modal .chk{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;text-align:left;font:700 13px/1.3 Inter,sans-serif;letter-spacing:1px}
+.modal .chk .bx{flex:0 0 auto;width:28px;height:28px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 2px var(--g);color:var(--k)}
+.modal .chk.on .bx{background:var(--y);box-shadow:none}
+.modal .chk .bx svg{width:18px;height:18px}
+.modal p.warn{color:var(--w);font-weight:700}
 #upd{z-index:25}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;background:var(--w);color:var(--k);padding:10px 16px;font:700 12px Inter,sans-serif;letter-spacing:1.5px;white-space:nowrap}
 </style>
@@ -164,7 +169,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.2.2'; // keep in step with sw.js
+const VERSION='1.2.3'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -350,11 +355,13 @@ function render(){
   if(V.name==='log')wake();else{unwake();showUpdate()}
 }
 function go(v){closeAsk();V=v;render()}
-/* One dialog for every question the app asks. ask({title,text,yes,no,onYes}); leave out "no" for a dialog that cannot be dismissed. */
+/* One dialog for every question the app asks. ask({title,text,yes,no,onYes,check}); leave out "no" for a dialog that cannot be dismissed. With check:{label,on} it shows a checkbox, and text and onYes receive its state. */
 let dlg=null;
 function modalHTML(o){
-  const yes=`<button class="cta" data-act="${o.act||'dlgyes'}">${esc(o.yes)}</button>`;
-  return `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><b>${esc(o.title)}</b><p>${esc(o.text)}</p>${o.no?`<div class="btns"><button class="tonal" data-act="dlgno">${esc(o.no)}</button>${yes}</div>`:yes}</div>`;
+  const yes=`<button class="cta" data-act="${o.act||'dlgyes'}">${esc(o.yes)}</button>`, on=!!(o.check&&o.check.on);
+  const text=typeof o.text==='function'?o.text(on):o.text;
+  const chk=o.check?`<button class="chk${on?' on':''}" data-act="dlgcheck" role="checkbox" aria-checked="${on}"><span class="bx">${on?I.check:''}</span><span>${esc(o.check.label)}</span></button>`:'';
+  return `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><b>${esc(o.title)}</b>${chk}<p${o.warn&&o.warn(on)?' class="warn"':''}>${esc(text)}</p>${o.no?`<div class="btns"><button class="tonal" data-act="dlgno">${esc(o.no)}</button>${yes}</div>`:yes}</div>`;
 }
 function closeAsk(){dlg=null;const e=$('#dlg');if(e)e.remove()}
 function ask(o){
@@ -392,11 +399,28 @@ function runTick(){
 function shiftRest(by){const a=A();if(!a||!a.restEnd)return;const rem=restLeft();if(rem<=4)return;a.restEnd=Date.now()+clamp(rem+by,5,900)*1000;save();render()}
 
 /* ---------- actions ---------- */
+// Ends the active workout: saves it to history (when at least one set was logged) and carries its numbers into the plan.
+function finishActive(){
+  const a=A(); if(!a)return null;
+  a.endAt=a.endAt||Date.now();
+  const h=snapshot();
+  if(h&&h.sets){
+    S.history.push(h); if(S.history.length>300)S.history.shift();
+    const p=plan(a.pid);
+    if(p){p.last=a.startAt;a.ex.forEach(e=>{if(!e.sets.some(s=>s.done))return;const pe=p.ex.find(x=>x.name===e.name&&typeOf(x)===typeOf(e));if(pe)pe.sets=e.sets.map(s=>({kg:s.kg,reps:s.reps}))});
+      const i=S.plans.indexOf(p);S.next=S.plans[(i+1)%S.plans.length].id}
+  }
+  endRest(true); S.active=null; save();
+  return h;
+}
 function startWorkout(p,force){
   if(!p||!p.ex.length)return;
   const cur=A();
   if(cur&&!force&&cur.ex.some(e=>e.sets.some(s=>s.done))){ // only ask when there is logged work to lose
-    ask({title:'Workout in progress',text:`${cur.name} is not finished. Starting ${p.name} discards the sets you logged in it.`,no:'Cancel',yes:'Start new',onYes:()=>startWorkout(p,true)});
+    const n=cur.ex.reduce((t,e)=>t+e.sets.filter(s=>s.done).length,0), sets=n+(n===1?' logged set':' logged sets');
+    ask({title:'Workout in progress',check:{label:`Save ${cur.name} as finished`,on:true},
+      text:on=>on?`${sets} ${n===1?'goes':'go'} to your history.`:`${sets} will be discarded.`,warn:on=>!on,
+      no:'Cancel',yes:'Start new',onYes:on=>{if(on){finishActive();toast(cur.name+' saved')}startWorkout(p,true)}});
     return;
   }
   endRest(true);
@@ -460,7 +484,8 @@ const ACT={
   hist(el){go({name:'summary',i:+el.dataset.i})},
   delhist(){const i=V.i;ask({title:'Delete workout?',text:'This removes it from your history. It cannot be undone.',no:'Cancel',yes:'Delete',onYes:()=>{S.history.splice(i,1);save();go({name:'history'})}})},
   dlgno(){closeAsk()},
-  dlgyes(){const f=dlg&&dlg.onYes;closeAsk();if(f)f()},
+  dlgyes(){const f=dlg&&dlg.onYes,on=!!(dlg&&dlg.check&&dlg.check.on);closeAsk();if(f)f(on)},
+  dlgcheck(){if(!dlg||!dlg.check)return;dlg.check.on=!dlg.check.on;const e=$('#dlg');if(e)e.innerHTML=modalHTML(dlg)},
   open(el){const id=+el.dataset.id,a=A();go(a&&a.pid===id?{name:'list'}:{name:'plan',id})},
   newplan(){const p={id:S.seq++,name:'New workout',last:0,ex:[]};S.plans.push(p);save();go({name:'plan',id:p.id,edit:true,isNew:true})},
   start(){const a=A();if(a){audio();if(restLeft()>0)runTick();return go({name:'log'})}startWorkout(plan(S.next)&&plan(S.next).ex.length?plan(S.next):S.plans.find(p=>p.ex.length))},
@@ -505,14 +530,8 @@ const ACT={
   finish(){const a=A();if(!a)return;a.endAt=Date.now();endRest(true);save();go({name:'summary'})},
   resume(){const a=A();if(!a)return go({name:'home'});a.endAt=0;save();go({name:'log'})},
   savework(){
-    const a=A(),h=snapshot(); if(!a||!h)return go({name:'home'});
-    if(h.sets){
-      S.history.push(h); if(S.history.length>300)S.history.shift();
-      const p=plan(a.pid);
-      if(p){p.last=a.startAt;a.ex.forEach(e=>{if(!e.sets.some(s=>s.done))return;const pe=p.ex.find(x=>x.name===e.name&&typeOf(x)===typeOf(e));if(pe)pe.sets=e.sets.map(s=>({kg:s.kg,reps:s.reps}))});
-        const i=S.plans.indexOf(p);S.next=S.plans[(i+1)%S.plans.length].id}
-    }
-    S.active=null;save();go({name:'home'});toast(h.sets?'Workout saved':'Workout discarded');
+    if(!A())return go({name:'home'});
+    const h=finishActive(); go({name:'home'}); toast(h&&h.sets?'Workout saved':'Workout discarded');
   },
   async install(){if(!installEvt)return;const e=installEvt;installEvt=null;try{e.prompt();await e.userChoice}catch(err){}S.dismissed=true;save();if(V.name==='home')render()},
   noinstall(){S.dismissed=true;save();render()},
