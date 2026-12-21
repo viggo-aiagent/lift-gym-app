@@ -45,16 +45,23 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 @keyframes inR{from{transform:translateX(70%);opacity:0}to{transform:none;opacity:1}}
 @keyframes inL{from{transform:translateX(-70%);opacity:0}to{transform:none;opacity:1}}
 #log .in-r{animation:inR .2s ease-out}#log .in-l{animation:inL .2s ease-out}
-.finn{padding-top:14px;text-align:center}
+.finn{padding:8px 0 4px;text-align:center}
+.body.fin{gap:8px}
+.tile{flex:1 1 0;min-height:84px;max-height:132px;background:var(--t);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.tile b{font:900 44px/1 Orbitron,sans-serif;white-space:nowrap}
+.tile i{font:600 11px Inter,sans-serif;letter-spacing:1.5px;color:#6E6E73}
+.tile s{text-decoration:none;padding:0 .22em}
+.kpi small,.tile small{font-size:.45em;letter-spacing:1px;padding:0 .18em 0 2px}
 .carw{display:flex;flex-direction:column;gap:12px;padding-bottom:20px}
 .car{display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .car::-webkit-scrollbar{display:none}
 .car .sl{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:12px}
 .kpi{display:flex;flex-direction:column;gap:16px;background:var(--t);padding:16px 18px 18px;text-align:center}
 .kpi .cap,.kpi i{font:600 10px Inter,sans-serif;letter-spacing:1.5px;color:#6E6E73}
-.kpi .vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi .vals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:8px}
 .kpi .vals span{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-.kpi b{font:900 30px/1 Orbitron,sans-serif;white-space:nowrap}
+.kpi b{font:900 30px/1 Orbitron,sans-serif;font-size:clamp(22px,7.7vw,30px);white-space:nowrap}
+.kpi b.hr{font-size:clamp(18px,6.2vw,24px);line-height:30px}
 .days{display:grid;gap:6px}.days.mo{gap:3px}
 .days span{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 .days u{width:100%;height:10px;background:var(--t);border:2px solid var(--t);text-decoration:none}
@@ -210,7 +217,7 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.6.0'; // keep in step with sw.js
+const VERSION='1.6.1'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -261,9 +268,11 @@ function stats(k){
   const n=k?new Date(now.getFullYear(),now.getMonth()+1,0).getDate():7, ti=k?now.getDate()-1:wd;
   const hs=S.history.filter(x=>x.startAt>=f), dayOf=x=>{const d=new Date(x.startAt);return Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()-f)/86400000)};
   const mins=hs.reduce((t,x)=>t+(x.min||0),0);
-  return {n:hs.length,sets:hs.reduce((t,x)=>t+(x.sets||0),0),time:mins>=60?Math.floor(mins/60)+'h '+(mins%60)+'m':mins+'m',
+  return {n:hs.length,sets:hs.reduce((t,x)=>t+(x.sets||0),0),time:dur(mins,true),long:mins>=60&&mins<600,
     days:Array.from({length:n},(_,i)=>({l:k?(i%7===0?i+1:''):'MTWTFSS'[i],on:hs.some(x=>dayOf(x)===i),today:i===ti}))};
 }
+// Minutes as a short duration with small unit letters. short=true drops the minutes from 10 hours up, for the narrow home card.
+const dur=(m,short)=>m>=600&&short?`${Math.round(m/60)}<small>h</small>`:m>=60?`${Math.floor(m/60)}<small>h</small>${m%60}<small>m</small>`:`${m}<small>m</small>`;
 const nWk=n=>n+(n===1?' workout':' workouts');
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save on this phone')}}
 const plan=id=>{for(const g of S.programs){const p=g.plans.find(x=>x.id===id);if(p)return p}};
@@ -391,7 +400,7 @@ home(){
     if(installEvt)inst=`<div class="install"><span class="tx">Install LIFT on your home screen. Works offline.</span><button class="go" data-act="install">Install</button><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
     else if(ios)inst=`<div class="install"><span class="tx">To install: tap Share, then “Add to Home Screen”.</span><button class="gh" data-act="noinstall" aria-label="Dismiss">${I.x}</button></div>`;
   }
-  const slide=k=>{const s=stats(k);return `<div class="sl"><div class="kpi"><span class="cap">${k?'This month':'This week'}</span><div class="vals"><span><b>${s.n}</b><i>Workouts</i></span><span><b>${s.sets}</b><i>Sets</i></span><span><b>${s.time}</b><i>Time</i></span></div></div>
+  const slide=k=>{const s=stats(k);return `<div class="sl"><div class="kpi"><span class="cap">${k?'This month':'This week'}</span><div class="vals"><span><b>${s.n}</b><i>Workouts</i></span><span><b>${s.sets}</b><i>Sets</i></span><span><b class="${s.long?'hr':''}">${s.time}</b><i>Time</i></span></div></div>
     <div class="days${k?' mo':''}" style="grid-template-columns:repeat(${s.days.length},minmax(0,1fr))">${s.days.map(d=>`<span class="${d.on?'on':''}${d.today?' td':''}"><u></u><i>${d.l}</i></span>`).join('')}</div></div>`};
   const rec=S.history.map((x,i)=>`<button class="row trow" data-act="hist" data-i="${i}"><span class="nm"><span>${esc(x.name)}</span><span class="dim">${new Date(x.startAt).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${x.min} min · ${x.sets} sets</span></span><span class="chev">${I.right}</span></button>`).reverse().slice(0,3).join('');
   const nx=nextPlan(), done=a?a.ex.reduce((t,e)=>t+e.sets.filter(s=>s.done).length,0):0, all=a?a.ex.reduce((t,e)=>t+e.sets.length,0):0;
@@ -487,8 +496,8 @@ log(){
   if(fin){ // the card after the last exercise: a short summary and the button that ends the workout
     const dn=a.ex.reduce((t,x)=>t+x.sets.filter(s=>s.done).length,0), al=a.ex.reduce((t,x)=>t+x.sets.length,0), exd=a.ex.filter(x=>x.sets.every(s=>s.done)).length, mn=Math.max(1,Math.round((Date.now()-a.startAt)/60000));
     return `<div class="scr" id="log">${head}
-    <div class="body"><h1 style="padding:6px 0 14px">${esc(a.name)}</h1>
-     <div class="kpi"><span class="cap">This workout</span><div class="vals"><span><b>${mn>=60?Math.floor(mn/60)+'h '+(mn%60)+'m':mn+'m'}</b><i>Time</i></span><span><b>${dn}/${al}</b><i>Sets</i></span><span><b>${exd}/${a.ex.length}</b><i>Exercises</i></span></div></div>
+    <div class="body fin"><h1 style="padding:6px 0 6px">${esc(a.name)}</h1>
+     <div class="tile"><b>${dur(mn)}</b><i>Time</i></div><div class="tile"><b>${dn}<s>/</s>${al}</b><i>Sets</i></div><div class="tile"><b>${exd}<s>/</s>${a.ex.length}</b><i>Exercises</i></div>
      <span class="dim finn">${!dn?'Nothing logged yet':dn===al?'All sets done':(al-dn)+(al-dn===1?' set':' sets')+' not done'}</span></div>
     <div class="ctl"><button class="cta" data-act="savework">${dn?'Finish workout':'End without saving'}</button></div></div>`;
   }
