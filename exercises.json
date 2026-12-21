@@ -1,6 +1,6 @@
 {
-  "rev": 3,
-  "art": 2,
+  "rev": 4,
+  "art": 3,
   "parts": ["Legs", "Chest", "Back", "Shoulders", "Arms", "Core", "Cardio"],
   "exercises": [
     {"name": "Barbell Squat", "part": "Legs", "type": "weight", "mus": "qg/hwa", "pic": "barbell-squat"},
