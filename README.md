@@ -5,7 +5,8 @@ LIFT gym log — a small installable workout log (PWA) served from GitHub Pages.
 - `index.html` — the whole app (markup, styles, script). Data stays on the phone (localStorage).
 - `sw.js` — offline cache and the "new version available" prompt.
 - `manifest.webmanifest`, `icon-*.png` — install metadata and the app icon.
-- `exercises.json` — the exercise list the app suggests from. See below.
+- `exercises.json` — the exercise list the app suggests from, with the muscles each exercise works. See below.
+- `art/` — exercise drawings (SVG): start, end and a small list picture per exercise.
 - `inter.woff2`, `orbitron.woff2` — Inter and Orbitron fonts (SIL Open Font License), bundled so the app works offline.
 
 Release: bump `VERSION` in both `index.html` and `sw.js` to the same value, commit as `vX.Y.Z: summary`, push to `main`.
@@ -18,6 +19,13 @@ Each entry is `{"name": "Leg Press", "part": "Legs", "type": "weight"}`.
 
 - `part` — the body part chip it appears under. New parts can be added to the `parts` list at the top.
 - `type` — how it is logged: `weight` (kg × reps), `reps` (reps only), `seconds` (holds), `minutes` (cardio).
+
+- `mus` — muscles worked, as `main/supporting`, one letter each: `c` chest, `s` shoulders, `b` biceps, `t` triceps, `f` forearms, `a` abs, `o` obliques, `q` quads, `h` hamstrings, `g` glutes, `k` calves, `l` back (lats), `p` traps, `w` lower back. Example: `"c/st"`. Drives the muscle map.
+- `pic` — optional: the name of its drawings in `art/`. `"pic": "chest-press"` uses `art/chest-press-1.svg` (start), `art/chest-press-2.svg` (end) and `art/chest-press-t.svg` (small list picture). Add `"hold": true` when there is only one drawing (`-1`), as for a plank. Several exercises may share one `pic`. Without `pic` the app shows the body with the worked muscles instead.
+
+### Adding or changing drawings (no app update needed)
+
+Add the SVG files to `art/`, set `pic` on the exercise, and raise the `art` number at the top of `exercises.json` by one. Phones download the drawings in the background and keep them for offline use. Raise `art` whenever an existing drawing file changes, otherwise phones keep the old one.
 
 The app ignores a file it cannot read and keeps the last good list, and it skips entries with a `type` it does not know. Removing or renaming an entry never changes saved workouts or history.
 
