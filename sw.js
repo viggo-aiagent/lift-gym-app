@@ -1,4 +1,4 @@
-const VERSION='1.7.0'; // keep in step with index.html
+const VERSION='1.8.0'; // keep in step with index.html
 const C='lift-gym-'+VERSION, ART='lift-art';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','inter.woff2','orbitron.woff2'];
 // A new version installs and then waits until the page tells it to take over (the "Update now" button).

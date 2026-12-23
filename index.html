@@ -110,6 +110,10 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 .row .rb{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--g)}
 .row.ed{padding-right:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .row.held{background:var(--t2);box-shadow:inset 4px 0 0 var(--y)}
+.row .ra{flex:0 0 auto;display:flex;align-items:center;margin-left:-4px}.row .rb.gp{width:28px}
+@keyframes swf{0%,45%{background:var(--t2);box-shadow:inset 4px 0 0 var(--y)}100%{background:transparent;box-shadow:inset 4px 0 0 transparent}}
+.row.sw{animation:swf 1.6s ease-out}
+.swl{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin-top:-6px;font-size:11px}
 /* rows with an exercise picture: taller, and the picture lines up with the screen edge while the highlight reaches a little past it */
 .body.w{margin:0 -8px;padding:0 8px}
 .row.pr[data-act]{cursor:pointer}
@@ -230,12 +234,12 @@ h1{margin:0;font:900 21px/1.15 Orbitron,sans-serif;overflow-wrap:anywhere}
 <div id="app"></div>
 <script>
 'use strict';
-const VERSION='1.7.0'; // keep in step with sw.js
+const VERSION='1.8.0'; // keep in step with sw.js
 const KEY='lift-gym-v1', REST=60, KG_STEP=2.5, HOLD_MS=400;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(d,s=22,w=2.5)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const I={back:ic('M19 12H5M11 6l-6 6 6 6'),left:ic('M15 5l-7 7 7 7'),right:ic('M9 5l7 7-7 7'),x:ic('M6 6l12 12M18 6L6 18'),plus:ic('M12 5v14M5 12h14'),minus:ic('M5 12h14'),check:ic('M5 12.5l4.5 4.5L19 7.5',22,3),grip:ic('M5 9h14M5 15h14'),expand:ic('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',14),shrink:ic('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5')};
+const I={back:ic('M19 12H5M11 6l-6 6 6 6'),left:ic('M15 5l-7 7 7 7'),right:ic('M9 5l7 7-7 7'),x:ic('M6 6l12 12M18 6L6 18'),plus:ic('M12 5v14M5 12h14'),minus:ic('M5 12h14'),check:ic('M5 12.5l4.5 4.5L19 7.5',22,3),grip:ic('M5 9h14M5 15h14'),swap:ic('M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4'),swaps:ic('M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',14),expand:ic('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',14),shrink:ic('M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5')};
 const LOGO='<svg viewBox="150 275 700 450" role="img" aria-label="LIFT" fill="#fff"><path d="M150 275h100v350h150v100H150zM300 275h100v100H300zM300 425h100v150H300zM450 275h250v100H550v200h150v100H550v50H450zM750 275h100v450H750V525H600V425h150z"/></svg>';
 
 /* ---------- data ---------- */
@@ -522,8 +526,8 @@ template(){
 
 plan(){
   const p=plan(V.id); if(!p){V={name:'home'};return views.home()}
-  const ed=!!V.edit;
-  const rows=p.ex.map((e,i)=>`<div class="row pr${ed?' ed':''}" data-i="${i}"${ed?'':` data-act="info" data-n="${esc(e.name)}" role="button" tabindex="0"`}>${thumb(e.name)}<span class="nm">${esc(e.name)}</span>${ed?`<button class="rb" data-act="rm" data-i="${i}" aria-label="Remove ${esc(e.name)}">${I.x}</button><span class="rb" aria-hidden="true">${I.grip}</span>`:`<span class="dim">${typeOf(e)==='minutes'?e.sets[0].reps+' min':e.sets.length+(e.sets.length===1?' set':' sets')}</span>`}</div>`).join('');
+  const ed=!!V.edit, fl=ed&&Number.isInteger(V.flash)?V.flash:-1; delete V.flash; // the row that was just replaced is highlighted once
+  const rows=p.ex.map((e,i)=>`<div class="row pr${ed?' ed':''}${i===fl?' sw':''}" data-i="${i}"${ed?'':` data-act="info" data-n="${esc(e.name)}" role="button" tabindex="0"`}>${thumb(e.name)}<span class="nm">${esc(e.name)}</span>${ed?`<span class="ra"><button class="rb" data-act="swap" data-i="${i}" aria-label="Replace ${esc(e.name)}">${I.swap}</button><button class="rb" data-act="rm" data-i="${i}" aria-label="Remove ${esc(e.name)}">${I.x}</button><span class="rb gp" aria-hidden="true">${I.grip}</span></span>`:`<span class="dim">${typeOf(e)==='minutes'?e.sets[0].reps+' min':e.sets.length+(e.sets.length===1?' set':' sets')}</span>`}</div>`).join('');
   return `<div class="scr"><div class="top"><button class="crumb" data-act="${ed?'canceledit':'prog'}" aria-label="Back"><span class="ar">${I.left}</span><span class="pn">${esc((progOf(p)||prog()).name)}</span></button>${ed?'':'<button class="quiet sub" data-act="edit">Edit</button>'}</div>
   <div style="flex:0 0 auto;display:flex;flex-direction:column;gap:4px">${ed?`<input class="name-in" id="pname" aria-label="Workout name" maxlength="24" value="${esc(p.name)}" autocomplete="off">`:`<h1>${esc(p.name)}</h1>`}<span class="dim">${ed?(p.ex.length>1?'Hold a row, then drag to reorder':'Add exercises below'):p.ex.length+(p.ex.length===1?' exercise':' exercises')}</span></div>
   <div class="body w" id="rows">${rows}<button class="quiet" data-act="addex" data-from="plan">+ Add exercise</button></div>
@@ -586,7 +590,9 @@ list(){
   <button class="tonal" data-act="finish">Finish workout</button></div>`},
 
 add(){
-  return `<div class="scr"><div class="top"><h1>Add exercise</h1><button class="gh mr" data-act="canceladd" aria-label="Cancel">${I.x}</button></div>
+  const sw=swapOf();
+  return `<div class="scr"><div class="top"><h1>${sw?'Replace exercise':'Add exercise'}</h1><button class="gh mr" data-act="canceladd" aria-label="Cancel">${I.x}</button></div>
+  ${sw?`<span class="dim swl">${I.swaps}${esc(sw.name)}</span>`:''}
   <input class="field" id="exname" aria-label="Exercise name" maxlength="28" placeholder="Search or type a new name" value="${esc(V.typed||'')}" autocomplete="off" autocapitalize="words">
   <div id="addres" class="addres">${addBody()}</div><div id="addcta" class="addcta">${addCta()}</div></div>`},
 
@@ -710,6 +716,8 @@ function flip(by){
   if(!calm())panes().forEach(el=>el.classList.add(by>0?'in-r':'in-l'));
 }
 /* Add exercise: search the list (chips only filter it), or create a new exercise with its own body part and way of logging */
+// replacing: the add screen was opened from a row's replace button; returns the exercise being replaced, or null
+function swapOf(){ if(V.name!=='add'||V.from==='log'||!Number.isInteger(V.swap))return null; const p=plan(V.id); return (p&&p.ex[V.swap])||null }
 function addState(){
   const inLog=V.from==='log', pl=plan(V.id), target=inLog?(A()?A().ex:[]):(pl?pl.ex:[]);
   const have=new Set(target.map(e=>e.name.toLowerCase())), all=library(), lib=all.filter(e=>!have.has(e.name.toLowerCase()));
@@ -737,6 +745,7 @@ function addBody(){
 }
 function addCta(){
   const n=(V.picks||[]).length+(V.creating?1:0), ok=n>0, many=n>1;
+  if(swapOf())return V.creating?'<button class="cta" data-act="addend">Replace</button>':''; // tapping an exercise replaces at once; the button is only for a brand-new exercise
   return V.from==='log'?`<button class="quiet c${ok?' w':''}" data-act="addend">${many?'Add '+n+' to end':'Add to end'}</button><button class="cta${ok?'':' off'}" data-act="addnext">${many?'Do '+n+' next':'Do it next'}</button>`:`<button class="cta${ok?'':' off'}" data-act="addend">${many?'Add '+n:'Add'}</button>`;
 }
 function refreshAdd(){
@@ -753,6 +762,14 @@ function addExercise(mode){
   if(s.creating&&typed){S.custom=S.custom||[];S.custom.unshift({name:typed,part:s.npart,type:s.kind});take(typed,s.kind)}
   if(!items.length){toast(typed&&s.isNew?'Tap Create to add a new exercise':'Pick an exercise or type a name');return}
   const mk=done=>items.map(it=>({name:it.name,type:it.type,sets:newSets(it.type,done)}));
+  const old=swapOf();
+  if(old){ // replace: the new exercise takes the same spot and keeps the set plan where that makes sense
+    const pl=plan(V.id), i=V.swap, it=items[0], ot=typeOf(old), rp=t=>t==='weight'||t==='reps';
+    const sets=(rp(ot)&&rp(it.type))||(ot==='seconds'&&it.type==='seconds')?old.sets.map(x=>({kg:it.type==='weight'?(ot==='weight'?x.kg:20):0,reps:x.reps})):newSets(it.type,false);
+    pl.ex.splice(i,1,{name:it.name,type:it.type,sets}); save(); go({name:'plan',id:pl.id,edit:true,flash:i});
+    const r=$('#rows .row.sw'); if(r&&r.scrollIntoView)r.scrollIntoView({block:'center'});
+    return;
+  }
   if(V.from==='log'){const a=A();if(!a)return go({name:'home'});if(mode==='next')a.ex.splice(a.x+1,0,...mk(true));else a.ex.push(...mk(true));save();go({name:'log'})}
   else{const pl=plan(V.id);if(!pl)return go({name:'home'});pl.ex.push(...mk(false));save();go({name:'plan',id:pl.id,edit:V.wasEdit})}
   if(items.length>1)toast(items.length+' exercises added');
@@ -800,10 +817,14 @@ const ACT={
   nodel(){V.ask=0;render()},
   yesdel(el){const p=plan(+el.dataset.id);if(p){S.plans=S.plans.filter(x=>x!==p);if(S.next===p.id)S.next=S.plans[0]?S.plans[0].id:0;save()}V.ask=0;render()},
   rm(el){const p=plan(V.id);if(!p)return;keepName();p.ex.splice(+el.dataset.i,1);save();render()},
+  swap(el){ // replace this exercise: opens the exercise list on its body part
+    const p=plan(V.id), i=+el.dataset.i, e=p&&p.ex[i]; if(!e)return; keepName(); save();
+    const le=library().find(x=>x.name.toLowerCase()===e.name.toLowerCase());
+    go({name:'add',from:'plan',id:V.id,wasEdit:true,swap:i,typed:'',picks:[],part:le?le.part:'All',create:false,npart:'',kind:''})},
   addex(el){const from=el.dataset.from;if(from==='plan')keepName(),save();go({name:'add',from,id:V.id,wasEdit:!!V.edit,typed:'',picks:[],part:S.lastPart||'All',create:false,npart:'',kind:''})},
   canceladd(){go(V.from==='log'?{name:'log'}:{name:'plan',id:V.id,edit:V.wasEdit})},
-  fpart(el){V.part=el.dataset.p;S.lastPart=V.part;save();refreshAdd()}, // the filter is remembered for next time
-  pickex(el){const n=el.dataset.n,ps=V.picks=V.picks||[],i=ps.indexOf(n);if(i<0)ps.push(n);else ps.splice(i,1);refreshAdd()},
+  fpart(el){V.part=el.dataset.p;if(!swapOf()){S.lastPart=V.part;save()}refreshAdd()}, // the filter is remembered for next time (not while replacing: that one follows the exercise)
+  pickex(el){const n=el.dataset.n;if(swapOf()){V.picks=[n];return addExercise('swap')}const ps=V.picks=V.picks||[],i=ps.indexOf(n);if(i<0)ps.push(n);else ps.splice(i,1);refreshAdd()},
   opencreate(){V.create=true;refreshAdd()},
   backlist(){V.create=false;refreshAdd()},
   npart(el){V.npart=el.dataset.p;refreshAdd()},
@@ -891,7 +912,7 @@ function gMove(ev){
   const m=list.splice(drag.i,1)[0]; list.splice(to,0,m);
   const box=drag.row.parentNode, rows=[...box.querySelectorAll(drag.sel)], ref=rows[to]; if(!ref)return;
   if(to>drag.i)box.insertBefore(drag.row,ref.nextSibling);else box.insertBefore(drag.row,ref);
-  [...box.querySelectorAll(drag.sel)].forEach((r,i)=>{r.dataset.i=i;const n=r.querySelector('.n');if(n)n.textContent=i+1;const b=r.querySelector('[data-act="rm"]');if(b)b.dataset.i=i});
+  [...box.querySelectorAll(drag.sel)].forEach((r,i)=>{r.dataset.i=i;const n=r.querySelector('.n');if(n)n.textContent=i+1;const b=r.querySelector('[data-act="rm"]');if(b)b.dataset.i=i;const c=r.querySelector('[data-act="swap"]');if(c)c.dataset.i=i});
   drag.y+=(to-drag.i)*drag.h; drag.i=to;
 }
 function gEnd(ev){
